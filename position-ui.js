@@ -104,10 +104,32 @@ function pzMonCard(e) {
 }
 function pzSave() { try { store.set('pz', JSON.stringify({ mons: PZ.mons, field: PZ.field, label: PZ.label, turn: PZ.turn, seq: PZ.seq })); } catch { /* ignore */ } }
 function pzRestore() { try { const o = JSON.parse(store.get('pz', 'null')); if (o && o.field) { PZ.mons = o.mons || []; PZ.field = o.field; PZ.label = o.label || ''; PZ.turn = o.turn || 1; PZ.seq = o.seq || 100; } } catch { /* ignore */ } }
+// last result is kept in the browser after every depth, so a crash or reload does not lose a long analysis
+function pzSaveRes(z) {
+  try {
+    const r = z.res;
+    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, value: r.value, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, mmLine: r.mmLine || null, par: r.par || 0 } }));
+  } catch { /* storage full: keep going */ }
+}
+function pzLoadRes() {
+  try {
+    const o = JSON.parse(store.get('pz-res', 'null'));
+    if (!o || !o.res) return false;
+    const now = JSON.stringify({ mons: PZ.mons, field: PZ.field, label: PZ.label, turn: PZ.turn });
+    if (JSON.stringify(o.pos) !== now) return false;
+    const { st, reg, errors } = pzBuild(); if (errors.length) return false;
+    const cfg = solverCfg(), dmg = makeDmg(reg);
+    const mine = S.jointActions(st, 'me', { dmg, predictSwitch: false }), theirs = S.jointActions(st, 'opp', { dmg, predictSwitch: false });
+    const blend = cfg.P.blend != null ? cfg.P.blend : S.DEFAULT_P.blend;
+    PZ.res = { st, reg, mine, theirs, blend, cfg, dmg, size: o.size, posSnap: o.pos, res: { ...o.res, rows: new Map(o.res.rows) }, partial: o.partial, ms: o.ms, restored: true };
+    return true;
+  } catch { return false; }
+}
 function renderPosition() {
   const out = $('pz-edit'); if (!out || !ready) return;
   if (!PZ.field && !PZ.restored) { PZ.restored = true; pzRestore(); try { PZ.mons.forEach((e) => infoFor(e.set, e.megaNow)); } catch { PZ.mons = []; PZ.field = null; } }
   if (PZ.field) pzSave();
+  if (!PZ.res && !PZ.triedRes && PZ.field) { PZ.triedRes = true; if (pzLoadRes()) { setTimeout(() => { pzRender(); const stt = $('pz-status'); if (stt) stt.textContent = `Prikazan sačuvan rezultat (dubina ${PZ.res.res.d} turna${PZ.res.partial ? ', nije završeno' : ''}).`; }, 0); } }
   const rpOk = !!lastReplay;
   $('pz-fromturn').innerHTML = rpOk ? lastReplay.rp.turns.map((t, i) => (i > 0 && t.start ? `<option value="${i}">T${i}</option>` : '')).join('') : '';
   $('pz-load').disabled = !rpOk;
@@ -159,10 +181,10 @@ async function pzRun() {
     res = await endgameExact(st, mine, theirs, ctx, 7 * 24 * 3600000, (d, a, n, ph, cells) => {
       const what = ph === 'root' ? `rešavam ovaj turn: ${cells} kombinacija izračunato` : ph === 'maximin' ? `proveravam siguran potez protiv svakog njegovog odgovora ${Math.round((a / n) * 100)}%` : ph === 'depth' ? 'gotovo' : `ocenjujem tvoje opcije ${Math.round((a / n) * 100)}%`;
       stat.textContent = `Računam ${size} (sve opcije obe strane): dubina ${d} turna · ${what} · ${((performance.now() - t0) / 1000).toFixed(0)} s${PZ.res && PZ.res.partial ? ` · rezultat ispod je sa dubine ${PZ.res.res.d}` : ''}`;
-    }, {}, reg, false, { maximin: true, untilFull: true, par: store.get('pz-par', '0') === '1', onDepth: (b) => { PZ.res = { ...base, res: b, partial: true, ms: Math.round(performance.now() - t0) }; pzRender(); } });
+    }, {}, reg, false, { maximin: true, untilFull: true, par: store.get('pz-par', '0') === '1', onDepth: (b) => { PZ.res = { ...base, res: b, partial: true, ms: Math.round(performance.now() - t0) }; pzSaveRes(PZ.res); pzRender(); } });
   } catch (e) { out.innerHTML = `<div class="panel"><p class="small bad">Greška: ${esc(String(e.message || e))}</p></div>`; }
   PZ.running = false; $('pz-go').disabled = false; $('pz-stop').style.display = 'none';
-  if (res) { PZ.res = { ...base, res, partial: false, ms: Math.round(performance.now() - t0) }; stat.textContent = res.par ? `Računato na ${res.par} jezgara (${((performance.now() - t0) / 1000).toFixed(1)} s).` : ''; pzRender(); return; }
+  if (res) { PZ.res = { ...base, res, partial: false, ms: Math.round(performance.now() - t0) }; pzSaveRes(PZ.res); stat.textContent = res.par ? `Računato na ${res.par} jezgara (${((performance.now() - t0) / 1000).toFixed(1)} s).` : ''; pzRender(); return; }
   if (PZ.res && PZ.res.partial) { stat.textContent = `Zaustavljeno. Prikazan je rezultat sa dubine ${PZ.res.res.d} turna.`; pzRender(); }
   else if (!out.querySelector('.bad')) stat.textContent = 'Zaustavljeno pre prve dubine.';
 }

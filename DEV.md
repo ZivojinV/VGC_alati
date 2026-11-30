@@ -78,3 +78,27 @@ Ispravnost: svaka promena u pretrazi treba da prođe `node test-exact.mjs` (doub
 - `worker-src.js` — kod Web Workera (učitava calc sa jsDelivr i solver).
 - `solver-ui.js`, `position-ui.js`, `trainer-ui.js` — UI oko solvera.
 - `app.html` + ostali `*-ui.js` — ostatak aplikacije; `build.mjs` sve spaja u `dist/index.html`.
+
+## Urađeno 30. nov 2026 (v5.13)
+**Stabilna verzija pre ovih izmena:** v5.12.4, verzija artifakta `1796023369-da7d` (u istoriji verzija; može se vratiti na zahtev). Lokalno: git tag `baseline-v5.12.4`.
+
+Merenje (`FIXED=1 ROLLS=1 node bench.mjs`, iste dubine, šteta sa 16 rollova kao pravi calc, keš štete kao u browseru):
+| Pozicija | Pre | Posle | Ubrzanje |
+|---|---|---|---|
+| lawrence123 T5 (2v2), dubine 1–4 | 3,3 s | 2,3 s | 1,4× |
+| 4v4 (2v2 + 2 pozadi), dubine 1–3 | 25,2 s | 9,1 s | 2,8× |
+Vrednosti na svakoj dubini su **identične** pre i posle (proverava se potpisom u benchmarku); `test-exact`, `test-solver` i UI testovi prolaze.
+
+Šta je promenjeno:
+1. **Rollout (procena na dnu stabla)** simulira samo najverovatniji tok turna (1 simulacija) umesto svih grana šanse; to je bilo ~60% vremena u 4v4.
+2. **Pohlepna politika u rolloutu** bez generisanja switch opcija i sa jednim pozivom štete po akciji (umesto dva).
+3. **Keš štete sa brojčanim ključevima** (tri nivoa malih celih brojeva umesto stringa od ~25 delova); id-evi se pamte na objektima (potez, Pokemon).
+4. **Red poteza:** prioritet i brzina jednom po iteraciji, ne u svakom poređenju.
+5. **Grane šanse:** grana koja je ista kao već odigrana simulacija je ponovo koristi (jedna simulacija manje po tački grananja).
+6. **Ishodi jednog turna se dele** između procene za redosled (ordering) i tačne vrednosti ćelije.
+7. Sitno: bez `delete` u vrućoj petlji, provera Imprison samo kad postoji, brži `stateKey`, jedna Map pretraga u rollout memou.
+8. Ispravka: strana bez ijedne opcije (npr. oba aktivna mogu samo da switchuju) više ne ruši pretragu.
+
+**Više jezgara (eksperimentalno, opt-in u Pozicija tabu):** ćelije korena računa pool pomoćnih workera (najviše 6, broj jezgara − 1), svaki sa svojom tabelom transpozicija; redovi su vezani za workera, besposleni uzima posao od najzauzetijeg. Rezultati isti kao sekvencijalno. Cena: svaki worker ima svoju tabelu (manje deljenja) i nema odsecanja unutar paketa kandidata, pa je ukupnog posla ~1,6× više; na 2 jezgra nema dobitka, na 6–8 se očekuje ~3–4×. Troši više memorije (svaki worker učitava calc i ima svoju tabelu), zato nije podrazumevano.
+
+Sledeći koraci iz plana (nisu rađeni): podela statično/dinamično i pozicija kao niz brojeva (kopija stanja je i dalje ~10% vremena), potezi kao brojevi sa bitmapama, Zobrist hash, odsecanje u paketima kandidata za paralelni koren.

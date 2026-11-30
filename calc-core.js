@@ -82,6 +82,7 @@ function dmgCache(compute) {
   const ids = { k: new Map(), m: new Map(), i: new Map(), a: new Map(), w: new Map(), b: new Map() };
   const id = (t, v, max) => { const mp = ids[t]; let x = mp.get(v); if (x === undefined) { x = mp.size + 1; mp.set(v, x); } return x <= max ? x : -1; };
   const outer = new Map(), slow = new Map();
+  let count = 0; // cap: about 300k cached results, then start over (memory)
   const bst = (v) => ((v | 0) + 6) & 15;
   return (o) => {
     const { atk, def, move, spread, hh, st, defSide, crit, bpMult } = o;
@@ -97,7 +98,7 @@ function dmgCache(compute) {
     const w = st.weather ? id('w', st.weather, 7) : 0, te = st.terrain ? id('w', 't' + st.terrain, 7) : 0, bp = bpMult && bpMult !== 1 ? id('b', bpMult, 15) : 0;
     if (aK < 0 || dK < 0 || mv < 0 || aIt < 0 || dIt < 0 || aAb < 0 || dAb < 0 || w < 0 || te < 0 || bp < 0) {
       const key = [atk.key, atk.mega, ab.atk | 0, ab.spa | 0, atk.status, atk.itemGone, def.key, def.mega, db.def | 0, db.spd | 0, def.itemGone, move.name, spread, hh, st.weather, st.terrain, sc.reflect > 0, sc.ls > 0, sc.veil > 0, !!crit, bpMult || 1, atk.item, atk.abOverride, def.item, def.abOverride].join('|');
-      let r = slow.get(key); if (r === undefined) { r = compute(o); slow.set(key, r); } return r;
+      let r = slow.get(key); if (r === undefined) { r = compute(o); if (++count > 300000) { outer.clear(); slow.clear(); count = 0; } slow.set(key, r); } return r;
     }
     // attacker: key 8 | mega 1 | atk 4 | spa 4 | burn 1 | item 6 | ability 6  = 30 bits
     const k1 = aK | (atk.mega ? 256 : 0) | (bst(ab.atk) << 9) | (bst(ab.spa) << 13) | (atk.status === 'brn' ? 1 << 17 : 0) | (aIt << 18) | (aAb << 24);
@@ -110,7 +111,7 @@ function dmgCache(compute) {
     let m2 = m1.get(kd);
     if (m2 === undefined) { m2 = new Map(); m1.set(kd, m2); }
     let r = m2.get(km);
-    if (r === undefined) { r = compute(o); m2.set(km, r); }
+    if (r === undefined) { r = compute(o); if (++count > 300000) { outer.clear(); slow.clear(); count = 0; } m2.set(km, r); }
     return r;
   };
 }

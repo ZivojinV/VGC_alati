@@ -1120,6 +1120,9 @@ const S = (() => {
       return any || null;
     });
   }
+  // Memory caps for the tables (long Pozicija runs used to grow them until the browser tab ran out of memory
+  // and crashed). Clearing a table only costs recomputation, never correctness.
+  const MEMCAP = { memo: 400000, roll: 250000, supp: 150000 };
   const NOMISS = new Set();
   function rollMiss(st, myJ, oppJ) {
     let miss = null;
@@ -1141,7 +1144,7 @@ const S = (() => {
       const rm = replOptions(st, 'me'), ro = replOptions(st, 'opp');
       if ((rm[0] && rm[0].length) || (ro[0] && ro[0].length)) st = applyRepl(st, rm[0], ro[0], null);
     }
-    if (ctx.rollMemo) ctx.rollMemo.set(key, v);
+    if (ctx.rollMemo) { if (ctx.rollMemo.size >= MEMCAP.roll * (ctx.capScale || 1)) ctx.rollMemo.clear(); ctx.rollMemo.set(key, v); }
     return v;
   }
   const leafVal = (st, ctx) => {
@@ -1190,7 +1193,7 @@ const S = (() => {
     if (ctx.memo) { sk = stateKey(st); mk = (ctx.exact ? 'x' : '') + depth + '#' + sk; const hit = ctx.memo.get(mk); if (hit !== undefined) { ctx.hits = (ctx.hits || 0) + 1; if (hit.open) ctx.open = true; return hit.v; } }
     const openBefore = ctx.open; ctx.open = false;
     const v = ctx.exact ? nodeValueExactInner(st, depth, ctx, sk) : nodeValueInner(st, depth, ctx);
-    if (mk) ctx.memo.set(mk, { v, open: ctx.open });
+    if (mk) { if (ctx.memo.size >= MEMCAP.memo * (ctx.capScale || 1)) ctx.memo.clear(); ctx.memo.set(mk, { v, open: ctx.open }); }
     ctx.open = ctx.open || openBefore;
     return v;
   }
@@ -1389,6 +1392,7 @@ const S = (() => {
       if (!shared) return exactCell(st, mj[i], oj[j], depth, ctx);
       let v = 0; for (const o of outsOf(i, j)) v += o.p * afterTurnValue(o.st, depth - 1, ctx); return v;
     }, ctx, init, leaf ? 'leaf' : ctx.brK);
+    if (sk && ctx.supp && res.sol && ctx.supp.size >= MEMCAP.supp * (ctx.capScale || 1)) ctx.supp.clear();
     if (sk && ctx.supp && res.sol) ctx.supp.set(sk, { R: res.R.filter((_, k) => res.sol.x[k] > 1e-6), C: res.C.filter((_, k) => res.sol.y[k] > 1e-6) });
     ctx.doNodes = (ctx.doNodes || 0) + 1; ctx.doRows = (ctx.doRows || 0) + res.R.length + res.C.length;
     return res.sol ? res.sol.value : leafVal(st, ctx);
@@ -1613,7 +1617,7 @@ const S = (() => {
   // Worker side of the pool: one root cell / one principal line with this worker's own tables.
   function makeCellWorker(st, mine, theirs, baseCtx) {
     const memo = new Map(), supp = new Map(), rollMemo = new Map();
-    const mk = (deadline) => ({ ...baseCtx, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner });
+    const mk = (deadline) => ({ ...baseCtx, capScale: baseCtx.capScale || 0.3, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner });
     return {
       cell(i, j, d, deadline) {
         const ctx = mk(deadline);

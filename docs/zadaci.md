@@ -1,5 +1,7 @@
 # Zadaci (EUIC 2027)
 
+**Stabilna verzija aplikacije (pre ubrzanja):** v5.12.4, verzija artifakta `1796023369-da7d`; vraćanje na zahtev.
+
 Statusi: **čeka potvrdu** (Claude završio, ti proveriš i "aminuješ"), **otvoreno**, **zakazano** (podsetnik postoji), **potvrđeno** (gotovo zauvek).
 Jednokratni zadaci idu dok ih ne potvrdiš; ponavljajući imaju podsetnik.
 
@@ -23,7 +25,7 @@ Jednokratni zadaci idu dok ih ne potvrdiš; ponavljajući imaju podsetnik.
 | A13 | M-D spisak Pokemona + meta setovi u appu | zakazano (3. dec) | posle objave M-D |
 | A14 | M-D top timovi u team preview dril | zakazano (9. dec) | Dril → Team preview |
 
-| A15 | Ubrzanje solvera (plan u `claude/solver-optimizacija.md`: više jezgara, statično/dinamično, potezi kao brojevi, Zobrist, grananje šanse) | otvoreno (ti gledaš kod; posle zajedno) | `node bench.mjs` pre/posle, testovi prolaze |
+| A15 | Ubrzanje solvera (plan i rezultati u `claude/solver-optimizacija.md`) | **deo urađen (v5.13): 1,4–2,8× brže, iste vrednosti; više jezgara eksperimentalno** — čeka tvoju probu (Pozicija, isto kao pre, plus probaj "više jezgara") | Uporedi vreme na istoj poziciji sa/bez "više jezgara"; javi broj jezgara |
 | A16 | Šifre Pokemona u aplikaciji + dril šifra ↔ Pokemon (uz T3) | otvoreno (posle 3. dec) | |
 
 ### Turnirska priprema
