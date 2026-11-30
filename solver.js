@@ -966,15 +966,23 @@ const S = (() => {
     const out = [];
     E = E || 0;
     for (const b of branches(st, myJ, oppJ)) {
-      const rec = (forced, minorForced, prob) => {
-        const tape = { forced, decisions: [], minorForced, minor: [] };
-        const r = simulate(st, myJ, oppJ, dmg, b.miss, false, tape);
-        if (ctx) ctx.sims++;
+      // A run takes the likelier side of every chance event it is not told about (forced / minorForced). Forcing
+      // the side it already took reproduces the same run exactly, so that branch reuses it instead of simulating
+      // the turn again (saves one simulation per branching point).
+      const rec = (forced, minorForced, prob, reuse) => {
+        let r, tape;
+        if (reuse) ({ r, tape } = reuse);
+        else {
+          tape = { forced, decisions: [], minorForced, minor: [] };
+          r = simulate(st, myJ, oppJ, dmg, b.miss, false, tape);
+          if (ctx) ctx.sims++;
+        }
         const ds = tape.decisions;
         if (forced.length < D && ds.length > forced.length) {
-          const p = ds[forced.length].p;
-          if (p > 1e-6) rec([...forced, true], minorForced, prob * p);
-          if (1 - p > 1e-6) rec([...forced, false], minorForced, prob * (1 - p));
+          const p = ds[forced.length].p, ch = ds[forced.length].ch;
+          const same = { r, tape: { ...tape, forced: [...forced, ch] } };
+          if (p > 1e-6) rec([...forced, true], minorForced, prob * p, ch === true ? same : null);
+          if (1 - p > 1e-6) rec([...forced, false], minorForced, prob * (1 - p), ch === false ? same : null);
           return;
         }
         if (minorForced.size < E) {
@@ -982,8 +990,9 @@ const S = (() => {
           if (cand.length) {
             cand.sort((x, y) => y.w * Math.min(y.p, 1 - y.p) - x.w * Math.min(x.p, 1 - x.p));
             const d = cand[0];
-            rec(forced, new Map([...minorForced, [d.id, true]]), prob * d.p);
-            rec(forced, new Map([...minorForced, [d.id, false]]), prob * (1 - d.p));
+            const same = { r, tape };
+            rec(forced, new Map([...minorForced, [d.id, true]]), prob * d.p, d.ch === true ? same : null);
+            rec(forced, new Map([...minorForced, [d.id, false]]), prob * (1 - d.p), d.ch === false ? same : null);
             return;
           }
         }

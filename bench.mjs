@@ -2,7 +2,7 @@
 // node bench.mjs            -> timings per depth
 // node --cpu-prof bench.mjs -> CPU profile (open the .cpuprofile in Chrome DevTools > Performance)
 import fs from 'fs';
-const { S } = new Function(fs.readFileSync('solver.js', 'utf8') + '\nreturn {S};')();
+const { S } = new Function(fs.readFileSync(process.env.SOLVER || 'solver.js', 'utf8') + '\nreturn {S};')();
 const mv = (name, type, category, extra = {}) => ({ name, type, category, target: 'normal', priority: 0, accuracy: 100, contact: false, ...extra });
 const MOVES = {
   'Close Combat': mv('Close Combat', 'Fighting', 'Physical', { contact: true }), 'Protect': mv('Protect', 'Normal', 'Status', { target: 'self', priority: 4 }),
@@ -58,7 +58,14 @@ const ctxL = { dmg: dmgL, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: 
 
 // browser-like damage cache: string key per call (like makeDmg in calc-core.js)
 const { dmgCache } = new Function(fs.readFileSync('calc-core.js', 'utf8').replace(/^const C = .*$/m, '') + '\nreturn { dmgCache };')();
-function keyed(f) {
+// ROLLS=1: damage comes with 16 rolls (85-100%), like the real calc, so KO-on-a-roll chance events happen
+const ROLLS = Array.from({ length: 16 }, (_, i) => 0.85 + i * 0.01);
+function rolled(f) {
+  if (!process.env.ROLLS) return f;
+  return (o) => { const r = f(o); if (!r || !r.pct) return r; const hi = r.pct / 0.925; return { pct: r.pct, eff: r.eff, rolls: ROLLS.map((x) => x * hi) }; };
+}
+function keyed(f0) {
+  const f = rolled(f0);
   if (!process.env.DMGKEY) return f;
   if (process.env.DMGKEY === '2') return dmgCache(f);
   const cache = new Map();
