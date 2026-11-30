@@ -56,13 +56,30 @@ const oL = { dmg: dmgL, predictSwitch: false };
 const mjL = S.jointActions(stL, 'me', oL), ojL = S.jointActions(stL, 'opp', oL);
 const ctxL = { dmg: dmgL, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: S.score(stL), win: true, Droot: 2, Eroot: 1, Dinner: 1 };
 
+// browser-like damage cache: string key per call (like makeDmg in calc-core.js)
+function keyed(f) {
+  if (!process.env.DMGKEY) return f;
+  const cache = new Map();
+  return (o) => { const { atk, def, move, spread, hh, st, defSide, crit, bpMult } = o; const sc = st.sides[defSide] || {}; const ab = atk.boosts || {}, db = def.boosts || {};
+    const key = [atk.key, atk.mega, ab.atk | 0, ab.spa | 0, atk.status, atk.itemGone, def.key, def.mega, db.def | 0, db.spd | 0, def.itemGone, move.name, spread, hh, st.weather, st.terrain, sc.reflect > 0, sc.ls > 0, sc.veil > 0, !!crit, bpMult || 1, atk.item, atk.abOverride, def.item, def.abOverride].join('|');
+    let r = cache.get(key); if (r === undefined) { r = f(o); cache.set(key, r); } return r; };
+}
+// fixed depths, shared memo (deterministic: compare value and sims between versions)
+function fixed(name, st, mj, oj, ctx0, maxD) {
+  const memo = new Map(), supp = new Map(), rollMemo = new Map(); const t0 = Date.now(); const out = [];
+  for (let d = 1; d <= maxD; d++) {
+    const ctx = { ...ctx0, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, K0: 3, brK: 6, Dinner: 1 };
+    const r = S.solveRootExact(st, mj, oj, d, ctx, { mine: [], opp: [] });
+    out.push(`d${d}=${r.sol.value.toFixed(5)}/${ctx.sims}`);
+    console.log(`  ${name} depth ${d}: value ${r.sol.value.toFixed(5)} sims ${ctx.sims} root ${r.R.length}x${r.C.length} cum ${Date.now() - t0} ms`);
+  }
+  return out.join(' ');
+}
 function run(name, st, mj, oj, ctx, ms) {
   const t0 = Date.now(); let last = t0;
   const r = S.endgameExact(st, mj, oj, ctx, ms, (d, a, n, phase) => { if (a === 0 && n === 1 && phase === undefined) { const t = Date.now(); if (d > 1) console.log(`  ${name} depth ${d - 1} done at ${t - t0} ms`); last = t; } }, {}, false, { line: false });
   console.log(`${name}: depth ${r.d}, value ${r.value.toFixed(3)}, full ${r.full}, sims ${r.sims}, ${Date.now() - t0} ms, joints ${mj.length}x${oj.length}`);
 }
-// 1) 2v2 endgame from a real game (lawrence123 G3 T5)
-run('lawrence T5 (2v2)', stL, mjL, ojL, ctxL, 60000);
 // 2) 2v2 + 2 on the bench each side (4v4)
 const st4 = mk();
 st4.mons.b1 = mon('b1', 'me', 'Tyranitar', 120, ['Rock', 'Dark'], ['Iron Head', 'Protect'], { hp: 100 });
@@ -72,4 +89,13 @@ st4.mons.b4 = mon('b4', 'opp', 'Basculegion', 160, ['Water', 'Ghost'], ['Dragon 
 st4.bench = { me: ['b1', 'b2'], opp: ['b3', 'b4'] };
 const o4 = { dmg, predictSwitch: false };
 const mj4 = S.jointActions(st4, 'me', o4), oj4 = S.jointActions(st4, 'opp', o4);
-run('4v4 (2 bench each)', st4, mj4, oj4, { dmg, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: S.score(st4), win: true, Droot: 2, Eroot: 1, Dinner: 1 }, +(process.env.MS || 40000));
+if (process.env.FIXED) {
+  const sig = [];
+  sig.push(fixed('lawrence', stL, mjL, ojL, { ...ctxL, dmg: keyed(dmgL) }, +(process.env.DL || 4)));
+
+  sig.push(fixed('4v4', st4, mj4, oj4, { dmg: keyed(dmg), W: null, keys: null, P: {}, blend: 0.3, K: 999, base: S.score(st4), win: true, Droot: 2, Eroot: 1, Dinner: 1 }, +(process.env.D4 || 3)));
+  console.log('SIGNATURE ' + sig.join(' | '));
+} else {
+  run('lawrence T5 (2v2)', stL, mjL, ojL, ctxL, 60000);
+  run('4v4 (2 bench each)', st4, mj4, oj4, { dmg, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: S.score(st4), win: true, Droot: 2, Eroot: 1, Dinner: 1 }, +(process.env.MS || 40000));
+}

@@ -1079,15 +1079,22 @@ const S = (() => {
       return any || null;
     });
   }
+  const NOMISS = new Set();
+  function rollMiss(st, myJ, oppJ) {
+    let miss = null;
+    for (const x of inaccurateActors(st, myJ, oppJ)) if (x.p < 0.5) (miss || (miss = new Set())).add(x.k);
+    return miss || NOMISS;
+  }
   function rolloutVal(st0, ctx) {
     const key = stateKey(st0);
     if (ctx.rollMemo && ctx.rollMemo.has(key)) return ctx.rollMemo.get(key);
     let st = st0, v = null;
     for (let turn = 0; turn < 7; turn++) {
-      const outs = outcomes(st, greedyJoint(st, 'me', ctx), greedyJoint(st, 'opp', ctx), ctx.dmg, 1, null, 0);
-      if (!outs.length) break;
-      let o = outs[0]; for (const x of outs) if (x.p > o.p) o = x;
-      st = o.st;
+      // only the most likely course of the turn is needed: one simulation where every move hits (accuracy
+      // >= 50%) and every chance event takes its likelier side (simulate's default without a tape)
+      const myJ = greedyJoint(st, 'me', ctx), oppJ = greedyJoint(st, 'opp', ctx);
+      const miss = rollMiss(st, myJ, oppJ);
+      st = simulate(st, myJ, oppJ, ctx.dmg, miss, false, null).st;
       const t = terminal(st);
       if (t !== null) { v = t > 0 ? 1 : t < 0 ? 0 : 0.5; break; }
       const rm = replOptions(st, 'me'), ro = replOptions(st, 'opp');
