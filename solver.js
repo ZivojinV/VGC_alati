@@ -1296,7 +1296,7 @@ const S = (() => {
   }
   function doubleOracle(st, mj, oj, cellFn, ctx, init, brKarg) {
     const cache = new Map();
-    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { v = cellFn(i, j); cache.set(k, v); } return v; };
+    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { v = cellFn(i, j, outsOf); cache.set(k, v); } return v; };
     let R = init.R.slice(), C = init.C.slice();
     let sol = null;
     const eps = ctx.win ? 1e-4 : 1e-3;
@@ -1305,7 +1305,10 @@ const S = (() => {
     const quick = new Map();
     // at the last level the cheap estimate IS the exact cell value: reuse it and check every option
     // ordering only: one turn + the static evaluation (no rollout), cheap
-    const q = (i, j) => { const k = i * 4096 + j; let v = quick.get(k); if (v === undefined) { v = 0; for (const o of outcomes(st, mj[i], oj[j], ctx.dmg, 1, null, 0)) { const t = terminal(o.st); v += o.p * (t !== null ? termVal(o.st, t, ctx) : ctx.win ? winLeaf(o.st, ctx) : score(o.st, ctx.W, ctx.keys) - ctx.base); } quick.set(k, v); } return v; };
+    // one-turn outcomes of a cell, shared by the ordering estimate and (inner nodes) the exact cell value
+    const oc = new Map();
+    const outsOf = (i, j) => { const k = i * 4096 + j; let v = oc.get(k); if (v === undefined) { v = outcomes(st, mj[i], oj[j], ctx.dmg, 1, ctx, 0); oc.set(k, v); } return v; };
+    const q = (i, j) => { const k = i * 4096 + j; let v = quick.get(k); if (v === undefined) { v = 0; for (const o of outsOf(i, j)) { const t = terminal(o.st); v += o.p * (t !== null ? termVal(o.st, t, ctx) : ctx.win ? winLeaf(o.st, ctx) : score(o.st, ctx.W, ctx.keys) - ctx.base); } quick.set(k, v); } return v; };
     for (let round = 0; round < 40; round++) {
       if (ctx.deadline && Date.now() > ctx.deadline) { ctx.cut = true; break; }
       const A = R.map((i) => C.map((j) => cell(i, j)));
@@ -1354,7 +1357,11 @@ const S = (() => {
     if (!init.R.length) init.R = [0];
     if (!init.C.length) init.C = [0];
     const leaf = depth === 1 && (ctx.Dinner == null || ctx.Dinner === 1) && !ctx.Einner;
-    const res = doubleOracle(st, mj, oj, (i, j) => exactCell(st, mj[i], oj[j], depth, ctx), ctx, init, leaf ? 'leaf' : ctx.brK);
+    const shared = (ctx.Dinner == null || ctx.Dinner === 1) && !ctx.Einner;
+    const res = doubleOracle(st, mj, oj, (i, j, outsOf) => {
+      if (!shared) return exactCell(st, mj[i], oj[j], depth, ctx);
+      let v = 0; for (const o of outsOf(i, j)) v += o.p * afterTurnValue(o.st, depth - 1, ctx); return v;
+    }, ctx, init, leaf ? 'leaf' : ctx.brK);
     if (sk && ctx.supp && res.sol) ctx.supp.set(sk, { R: res.R.filter((_, k) => res.sol.x[k] > 1e-6), C: res.C.filter((_, k) => res.sol.y[k] > 1e-6) });
     ctx.doNodes = (ctx.doNodes || 0) + 1; ctx.doRows = (ctx.doRows || 0) + res.R.length + res.C.length;
     return res.sol ? res.sol.value : leafVal(st, ctx);
