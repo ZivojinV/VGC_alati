@@ -1128,10 +1128,20 @@ const S = (() => {
   const needs = (st, list) => Object.values(st.mons).some((m) => m.moves.some((x) => list.includes(x.name)));
   const volKey = (m, f) => [m.taunt || '', m.encore ? 'e' + m.encore.move + m.encore.left : '', m.disabled ? 'd' + m.disabled.move + m.disabled.left : '', m.perish ? 'p' + m.perish : '', m.sub ? 's' + Math.round(m.sub) : '', m.seed ? 'L' + m.seed.side + m.seed.slot : '', m.trap ? 'T' + m.trap.by + m.trap.left : '', m.imprison ? 'I' : '', m.abOverride || '', f.lf && m.lastFailed ? 'F' : '', f.it ? m.item || '' : '', m.choiceLock || '', f.lm ? m.lastMove || '' : ''].join(',');
   // Compact key of everything the search depends on (for the transposition table).
+  // Hot: called for every node and leaf. The "which volatile fields matter" flags depend only on the moves (static),
+  // so they are computed once and carried along on the state (clone copies them); Pokemon are listed in the
+  // state's own (stable) order; volatile fields are only spelled out when one is set.
   function stateKey(st) {
-    const r1 = (x) => Math.round(x * 10);
-    const f = { lm: needs(st, LM_MOVES), lf: needs(st, LF_MOVES), it: needs(st, IT_MOVES) };
-    const ms = Object.keys(st.mons).sort().map((k) => { const m = st.mons[k]; return `${k}:${r1(m.hp)}:${m.status || ''}${m.slpAttempts || ''}${m.yawn ? 'y' + m.yawn : ''}${m.toxN ? 't' + m.toxN : ''}${m.conf ? 'c' + (m.confN || 0) : ''}:${volKey(m, f)}:${m.itemGone ? 1 : 0}:${m.mega ? 1 : 0}:${m.protectedLast ? 1 : 0}:${m.fakeOutOK ? 1 : 0}:${Object.entries(m.boosts || {}).filter(([, v]) => v).map(([a, v]) => a + v).join(',')}`; }).join(';');
+    const f = st._f || (st._f = { lm: needs(st, LM_MOVES), lf: needs(st, LF_MOVES), it: needs(st, IT_MOVES) });
+    let ms = '';
+    for (const k in st.mons) {
+      const m = st.mons[k];
+      let b = '';
+      const bo = m.boosts;
+      if (bo) for (const a in bo) { const v = bo[a]; if (v) b += a + v + ','; }
+      const vol = m.taunt || m.encore || m.disabled || m.perish || m.sub || m.seed || m.trap || m.imprison || m.abOverride || (f.lf && m.lastFailed) || f.it || m.choiceLock || (f.lm && m.lastMove);
+      ms += k + ':' + Math.round(m.hp * 10) + ':' + (m.status || '') + (m.slpAttempts || '') + (m.yawn ? 'y' + m.yawn : '') + (m.toxN ? 't' + m.toxN : '') + (m.conf ? 'c' + (m.confN || 0) : '') + ':' + (vol ? volKey(m, f) : '') + ':' + (m.itemGone ? 1 : 0) + (m.mega ? 1 : 0) + (m.protectedLast ? 1 : 0) + (m.fakeOutOK ? 1 : 0) + ':' + b + ';';
+    }
     const sd = (x) => `${x.tailwind || 0},${x.reflect || 0},${x.ls || 0},${x.veil || 0},${x.canMega ? 1 : 0}`;
     return `${st.active.me}|${st.active.opp}|${st.weather}${st.weatherLeft || ''}|${st.terrain}${st.terrainLeft || ''}|${st.trLeft}|${sd(st.sides.me)}|${sd(st.sides.opp)}|${ms}`;
   }
