@@ -1,0 +1,1561 @@
+// ==SOLVER START==
+// One-turn doubles solver: enumerate both sides' joint actions, simulate the turn, score, solve the matrix game.
+// Pure JS. Damage comes from an injected callback so the engine can be tested without @smogon/calc.
+const S = (() => {
+  const PROTECTS = ['Protect', 'Detect', 'Spiky Shield', "King's Shield", 'Baneful Bunker', 'Silk Trap', 'Burning Bulwark', 'Obstruct'];
+  const SPREAD_T = ['allAdjacentFoes', 'allAdjacent'];
+  const FOE_T = ['normal', 'any', 'adjacentFoe', 'randomNormal'];
+  const INTIM_IMMUNE = ['Clear Body', 'White Smoke', 'Full Metal Body', 'Hyper Cutter', 'Inner Focus', 'Oblivious', 'Own Tempo', 'Scrappy', 'Mirror Armor'];
+  const WEATHER_AB = { 'Drought': 'Sun', 'Drizzle': 'Rain', 'Sand Stream': 'Sand', 'Snow Warning': 'Snow', 'Orichalcum Pulse': 'Sun' };
+  const TERRAIN_AB = { 'Psychic Surge': 'Psychic', 'Grassy Surge': 'Grassy', 'Electric Surge': 'Electric', 'Misty Surge': 'Misty', 'Hadron Engine': 'Electric' };
+  const SPEED_AB = { 'Sand Rush': 'Sand', 'Swift Swim': 'Rain', 'Chlorophyll': 'Sun', 'Slush Rush': 'Snow' };
+  const PRIO_BLOCK_AB = ['Armor Tail', 'Queenly Majesty', 'Dazzling'];
+  const SELF_DROP = { 'Draco Meteor': { spa: -2 }, 'Overheat': { spa: -2 }, 'Leaf Storm': { spa: -2 }, 'Fleur Cannon': { spa: -2 }, 'Make It Rain': { spa: -1 }, 'Close Combat': { def: -1, spd: -1 }, 'Superpower': { atk: -1, def: -1 }, 'Headlong Rush': { def: -1, spd: -1 }, 'Armor Cannon': { def: -1, spd: -1 }, 'Hammer Arm': { spe: -1 } };
+  const SECONDARY_DROP = { 'Icy Wind': { spe: -1 }, 'Electroweb': { spe: -1 }, 'Rock Tomb': { spe: -1 }, 'Bulldoze': { spe: -1 }, 'Snarl': { spa: -1 }, 'Struggle Bug': { spa: -1 }, 'Mystical Fire': { spa: -1 }, 'Spirit Break': { spa: -1 }, 'Lunge': { atk: -1 }, 'Breaking Swipe': { atk: -1 }, 'Trop Kick': { atk: -1 }, 'Drum Beating': { spe: -1 }, 'Mud Shot': { spe: -1 }, 'Pounce': { spe: -1 }, 'Low Sweep': { spe: -1 }, 'Chilling Water': { atk: -1 }, 'Mud-Slap': { accuracy: -1 } };
+  const SELF_BOOST_STATUS = { 'Swords Dance': { atk: 2 }, 'Nasty Plot': { spa: 2 }, 'Dragon Dance': { atk: 1, spe: 1 }, 'Calm Mind': { spa: 1, spd: 1 }, 'Quiver Dance': { spa: 1, spd: 1, spe: 1 }, 'Bulk Up': { atk: 1, def: 1 }, 'Shell Smash': { atk: 2, spa: 2, spe: 2, def: -1, spd: -1 }, 'Agility': { spe: 2 }, 'Iron Defense': { def: 2 }, 'Coil': { atk: 1, def: 1, accuracy: 1 }, 'Hone Claws': { atk: 1, accuracy: 1 }, 'Work Up': { atk: 1, spa: 1 }, 'Growth': { atk: 1, spa: 1 }, 'Cosmic Power': { def: 1, spd: 1 }, 'Amnesia': { spd: 2 } };
+  const RECOIL = { 'Brave Bird': 0.33, 'Flare Blitz': 0.33, 'Wave Crash': 0.33, 'Double-Edge': 0.33, 'Wood Hammer': 0.33, 'Head Smash': 0.5, 'Volt Tackle': 0.33, 'Wild Charge': 0.25, 'Take Down': 0.25 };
+  const DRAIN = { 'Draining Kiss': 0.75, 'Leech Life': 0.5, 'Matcha Gotcha': 0.5, 'Drain Punch': 0.5, 'Giga Drain': 0.5, 'Horn Leech': 0.5, 'Parabolic Charge': 0.5, 'Bitter Blade': 0.5 };
+  const RESIST_BERRY = { 'Chople Berry': 'Fighting', 'Occa Berry': 'Fire', 'Passho Berry': 'Water', 'Wacan Berry': 'Electric', 'Rindo Berry': 'Grass', 'Yache Berry': 'Ice', 'Kebia Berry': 'Poison', 'Shuca Berry': 'Ground', 'Coba Berry': 'Flying', 'Payapa Berry': 'Psychic', 'Tanga Berry': 'Bug', 'Charti Berry': 'Rock', 'Kasib Berry': 'Ghost', 'Haban Berry': 'Dragon', 'Colbur Berry': 'Dark', 'Babiri Berry': 'Steel', 'Roseli Berry': 'Fairy', 'Chilan Berry': 'Normal' };
+  const SLEEP_MOVES = { 'Hypnosis': 0, 'Sleep Powder': 1, 'Spore': 1, 'Sing': 0, 'Lovely Kiss': 0, 'Grass Whistle': 0, 'Dark Void': 0 }; // value: powder?
+  const SLEEP_IMMUNE_AB = ['Insomnia', 'Vital Spirit', 'Sweet Veil', 'Purifying Salt', 'Comatose', 'Good as Gold'];
+  // status moves that inflict a major status or confusion: value = {status|conf, powder, boosts}
+  const STATUS_MOVES = {
+    'Thunder Wave': { status: 'par' }, 'Glare': { status: 'par' }, 'Stun Spore': { status: 'par', powder: 1 },
+    'Will-O-Wisp': { status: 'brn' }, 'Toxic': { status: 'tox' }, 'Poison Powder': { status: 'psn', powder: 1 }, 'Poison Gas': { status: 'psn' },
+    'Confuse Ray': { conf: 1 }, 'Sweet Kiss': { conf: 1 }, 'Supersonic': { conf: 1 }, 'Swagger': { conf: 1, boosts: { atk: 2 } }, 'Flatter': { conf: 1, boosts: { spa: 1 } },
+  };
+  const STATUS_NAME = { brn: 'burn', par: 'paraliza', psn: 'otrov', tox: 'Toxic', frz: 'freeze', slp: 'san' };
+  // crit chance by stage (Gen 7+)
+  const CRIT_P = [1 / 24, 1 / 8, 1 / 2, 1];
+  const THAW_MOVES = ['Scald', 'Scorching Sands', 'Steam Eruption', 'Flame Wheel', 'Flare Blitz', 'Sacred Fire', 'Fusion Flare', 'Pyro Ball', 'Burn Up', 'Matcha Gotcha'];
+  // Gen 9 sleep: 1-3 skipped turns. Wake chance on the next move attempt, by attempts already slept through.
+  const WAKE_P = [0, 1 / 3, 1 / 2, 1];
+  // confusion: 2-5 turns; chance to snap out on the k-th attempt, given still confused
+  const CONF_END_P = [0, 1 / 4, 1 / 3, 1 / 2, 1];
+  const PIVOT_DMG = ['U-turn', 'Volt Switch', 'Flip Turn'];
+  const PHAZE_DMG = ['Dragon Tail', 'Circle Throw'];
+  const TRAP_MOVES = ['Infestation', 'Whirlpool', 'Fire Spin', 'Sand Tomb', 'Wrap', 'Bind', 'Magma Storm', 'Snap Trap', 'Thunder Cage', 'Clamp'];
+  const ALLY_TARGET = ['Instruct', 'After You'];
+  const NO_STATUS_PROTECT = ["King's Shield", 'Silk Trap', 'Obstruct'];
+  const NO_SWAP_AB = ['Wonder Guard', 'Multitype', 'Illusion', 'Stance Change', 'Schooling', 'Comatose', 'Shields Down', 'Disguise', 'RKS System', 'Battle Bond', 'Power Construct', 'Ice Face', 'Gulp Missile', 'Neutralizing Gas', 'Hunger Switch', 'As One (Glastrier)', 'As One (Spectrier)', 'Zero to Hero', 'Commander', 'Protosynthesis', 'Quark Drive', 'Orichalcum Pulse', 'Hadron Engine', 'Tera Shift', 'Poison Puppeteer'];
+  const NO_INSTRUCT = ['Instruct', 'Bide', 'Focus Punch', 'Beak Blast', 'Shell Trap', 'Solar Beam', 'Electro Shot', 'Sky Attack', 'Meteor Beam', 'Hyper Beam', 'Giga Impact', 'Transform', 'Mimic'];
+  const CHOICE = ['Choice Scarf', 'Choice Band', 'Choice Specs'];
+  const choiceItem = (m) => !m.itemGone && !m.mega && CHOICE.includes(m.item);
+  const other = (s) => (s === 'me' ? 'opp' : 'me');
+  // Fast state copy: mons' moves/types/megaForm are never mutated, so they are shared.
+  const clone = (st) => {
+    const mons = {};
+    for (const k in st.mons) { const m = st.mons[k]; mons[k] = { ...m, boosts: { ...m.boosts } }; }
+    return { ...st, sides: { me: { ...st.sides.me }, opp: { ...st.sides.opp } }, active: { me: [...st.active.me], opp: [...st.active.opp] }, bench: { me: [...st.bench.me], opp: [...st.bench.opp] }, mons };
+  };
+
+  // ---------- state helpers ----------
+  const ab = (m) => m.abOverride || (m.mega && m.megaForm ? m.megaForm.ability : m.ability);
+  const types = (m) => (m.mega && m.megaForm ? m.megaForm.types : m.types);
+  const grounded = (m) => !types(m).includes('Flying') && ab(m) !== 'Levitate';
+  const hasItem = (m, name) => !m.itemGone && m.item === name && !(m.mega);
+  const alive = (m) => m && m.hp > 0;
+  function activeMons(st, side) { return st.active[side].map((k) => (k ? st.mons[k] : null)); }
+
+  function speedOf(st, m) {
+    let s = m.mega && m.megaForm ? m.megaForm.speedBase : m.speedBase;
+    const stg = (m.boosts && m.boosts.spe) || 0;
+    if (stg) s = Math.floor(s * (stg > 0 ? (2 + stg) / 2 : 2 / (2 - stg)));
+    let mult = 1;
+    const a = ab(m);
+    if (SPEED_AB[a] && SPEED_AB[a] === st.weather) mult *= 2;
+    if (a === 'Unburden' && m.itemGone && m.unburdenOn) mult *= 2;
+    if (hasItem(m, 'Choice Scarf')) mult *= 1.5;
+    if (st.sides[m.side].tailwind > 0) mult *= 2;
+    s = Math.floor(s * mult);
+    if (m.status === 'par') s = Math.floor(s / 2);
+    return s;
+  }
+
+  function applyBoosts(st, target, delta, fromFoe, log) {
+    const a = ab(target);
+    if (fromFoe) {
+      if (hasItem(target, 'Clear Amulet') || ['Clear Body', 'White Smoke', 'Full Metal Body'].includes(a)) { const anyNeg = Object.values(delta).some((v) => v < 0); if (anyNeg) return; }
+    }
+    let dropped = false;
+    for (const [k, v] of Object.entries(delta)) {
+      const mult = a === 'Contrary' ? -1 : 1;
+      const before = target.boosts[k] || 0;
+      target.boosts[k] = Math.max(-6, Math.min(6, before + v * mult));
+      if (v * mult < 0 && target.boosts[k] < before) dropped = true;
+    }
+    if (dropped && fromFoe) {
+      if (a === 'Defiant') target.boosts.atk = Math.min(6, (target.boosts.atk || 0) + 2);
+      if (a === 'Competitive') target.boosts.spa = Math.min(6, (target.boosts.spa || 0) + 2);
+    }
+    if (dropped && hasItem(target, 'White Herb')) {
+      for (const k of Object.keys(target.boosts)) if (target.boosts[k] < 0) target.boosts[k] = 0;
+      target.itemGone = true; target.unburdenOn = true;
+    }
+    if (log) log.push(`${target.name} ${Object.entries(delta).map(([k, v]) => `${k}${v > 0 ? '+' : ''}${v}`).join(' ')}`);
+  }
+
+  const ROCK = { Rain: 'Damp Rock', Sun: 'Heat Rock', Sand: 'Smooth Rock', Snow: 'Icy Rock' };
+  function setWeather(st, m, w, log) {
+    if (st.weather === w && st.weatherLeft > 0) { /* same weather: no reset */ }
+    st.weather = w; st.weatherLeft = hasItem(m, ROCK[w]) ? 8 : 5;
+    if (log) log.push(`${w}`);
+  }
+  // everything a Pokemon loses when it leaves the field (switch, pivot, phaze, Emergency Exit)
+  function switchOutReset(st, out) {
+    if (alive(out) && ab(out) === 'Regenerator') out.hp = Math.min(100, out.hp + 100 / 3);
+    if (ab(out) === 'Natural Cure') out.status = '';
+    out.boosts = {}; out.choiceLock = null; out.yawn = 0; out.conf = 0; out.confN = 0; out.focusEnergy = false; if (out.status === 'tox') out.toxN = 0;
+    // only touch fields that are set (keeps object shapes stable for speed)
+    for (const f of ['taunt', 'encore', 'disabled', 'perish', 'sub', 'seed', 'trap', 'imprison', 'abOverride', 'lastMove', 'lastFailed']) if (out[f]) out[f] = null;
+  }
+  function doSwitch(st, side, slot, toKey, log, how) {
+    const outKey = st.active[side][slot];
+    const out = outKey && st.mons[outKey];
+    if (out) switchOutReset(st, out);
+    st.active[side][slot] = toKey;
+    st.bench[side] = st.bench[side].filter((b) => b !== toKey).concat(outKey ? [outKey] : []);
+    const inn = st.mons[toKey];
+    inn.boosts = {}; inn.fakeOutOK = false; inn._entered = true; inn.choiceLock = null; if (inn.lastMove) inn.lastMove = null; if (inn.lastFailed) inn.lastFailed = false;
+    if (log) log.push(`↪ ${inn.name}${out ? ` (za ${out.name})` : ''}${how ? ' · ' + how : ''}`);
+    onEntry(st, inn, log);
+  }
+  // healthiest Pokemon on the bench (used for pivots: the player's choice, approximated)
+  function pickBench(st, side) {
+    const opts = st.bench[side].filter((k) => alive(st.mons[k]) && !st.active[side].includes(k));
+    if (!opts.length) return null;
+    return opts.reduce((x, y) => (st.mons[y].hp > st.mons[x].hp ? y : x));
+  }
+  const isTrappedBy = (st, m) => {
+    if (!m.trap) return false;
+    const s2 = st.mons[m.trap.by];
+    return !!(s2 && alive(s2) && st.active[s2.side].includes(s2.key));
+  };
+  const imprisoned = (st, m, name) => activeMons(st, other(m.side)).some((x) => alive(x) && x.imprison && x.moves.some((y) => y.name === name));
+  function onEntry(st, m, log) {
+    const a = ab(m);
+    if (hasItem(m, 'Room Service') && st.trLeft > 0) { applyBoosts(st, m, { spe: -1 }, false, null); m.itemGone = true; m.unburdenOn = true; }
+    if (a === 'Intimidate') {
+      for (const foe of activeMons(st, other(m.side))) {
+        if (!alive(foe) || foe.sub > 0) continue;
+        const fa = ab(foe);
+        if (fa === 'Guard Dog') { foe.boosts.atk = Math.min(6, (foe.boosts.atk || 0) + 1); continue; }
+        if (INTIM_IMMUNE.includes(fa)) continue;
+        applyBoosts(st, foe, { atk: -1 }, true, null);
+      }
+      if (log) log.push(`${m.name} Intimidate`);
+    }
+    if (WEATHER_AB[a]) setWeather(st, m, WEATHER_AB[a], log);
+    if (TERRAIN_AB[a]) { st.terrain = TERRAIN_AB[a]; st.terrainLeft = hasItem(m, 'Terrain Extender') ? 8 : 5; if (log) log.push(`${st.terrain} Terrain`); }
+  }
+
+  // ---------- action enumeration ----------
+  // opts: { dmg, predictSwitch, stats: {reason: count} }
+  function monActions(st, side, slot, opts) {
+    const o = opts || {};
+    const prune = (reason) => { if (o.stats) o.stats[reason] = (o.stats[reason] || 0) + 1; };
+    const key = st.active[side][slot];
+    const m = key && st.mons[key];
+    if (!alive(m)) return [null];
+    const acts = [];
+    const foeSide = other(side);
+    const foes = activeMons(st, foeSide);
+    const foeSlots = [0, 1].filter((i) => alive(foes[i]));
+    let megaOpts = st.sides[side].canMega && m.megaForm && !m.mega ? [false, true] : [false];
+    // Inside the search (not the turn being decided) skip choices no real player makes, to search deeper:
+    // a second Protect in a row, switching out a Pokemon that just came in, holding a Mega that only this
+    // Pokemon can use, and more than one switch per side per turn (see jointActions).
+    const inner = !!o.inner;
+    if (inner && megaOpts.length === 2 && Object.values(st.mons).filter((x) => x.side === side && alive(x) && x.megaForm && !x.mega).length === 1) { megaOpts = [true]; prune('Mega se ne odlaže (unutar pretrage)'); }
+    const foeBench = st.bench[foeSide].some((b) => alive(st.mons[b]));
+    const prioBlockSide = foes.some((x) => alive(x) && PRIO_BLOCK_AB.includes(ab(x)));
+    const immune = (mv, t, mega) => {
+      if (!o.dmg) return false;
+      const r = o.dmg({ atk: { ...m, mega }, def: t, move: mv, spread: false, hh: false, st, defSide: foeSide });
+      return !r || !r.pct;
+    };
+    const locked = choiceItem(m) && m.choiceLock && m.moves.some((x) => x.name === m.choiceLock) ? m.choiceLock : null;
+    const enc = m.encore && m.moves.some((x) => x.name === m.encore.move) ? m.encore.move : null;
+    const ally = activeMons(st, side)[1 - slot];
+    for (const mv of m.moves) {
+      if (locked && mv.name !== locked) { prune('Choice lock'); continue; }
+      if (enc && mv.name !== enc) { prune('Encore'); continue; }
+      if (m.taunt > 0 && mv.category === 'Status') { prune('Taunt'); continue; }
+      if (m.disabled && m.disabled.move === mv.name) { prune('Disable'); continue; }
+      if (imprisoned(st, m, mv.name)) { prune('Imprison'); continue; }
+      if (mv.name === 'Fake Out' && !m.fakeOutOK) { prune('Fake Out posle prvog turna'); continue; }
+      if (inner && PROTECTS.includes(mv.name) && m.protectedLast) { prune('dupli Protect zaredom (unutar pretrage)'); continue; }
+      if (mv.name === 'Substitute' && (m.sub > 0 || m.hp <= 25)) { prune('Substitute ne može'); continue; }
+      if (ALLY_TARGET.includes(mv.name) && !alive(ally)) { prune('nema partnera'); continue; }
+      for (const mega of megaOpts) {
+        if (ALLY_TARGET.includes(mv.name)) { acts.push({ kind: 'move', move: mv.name, target: null, ally: true, mega }); continue; }
+        if (mv.category !== 'Status' && FOE_T.includes(mv.target)) {
+          if (foeSlots.length === 0) continue;
+          for (const t of foeSlots) {
+            const tm = foes[t];
+            let predict = false;
+            if ((mv.priority || 0) > 0 && tSideBlocks(st, tm, prioBlockSide)) {
+              // blocked now; works only if the blocker or the target leaves the field
+              const canChange = prioBlockSide ? foeBench : st.bench[foeSide].some((b) => alive(st.mons[b]) && !grounded(st.mons[b]));
+              if (o.predictSwitch && canChange) predict = true;
+              else { prune(canChange ? 'priority u blokiranu metu (predikcije isključene)' : 'priority koji ne može da prođe'); continue; }
+            }
+            if (!predict && immune(mv, tm, mega)) {
+              if (o.predictSwitch && foeBench) predict = true;
+              else { prune(foeBench ? 'napad u imunu metu (predikcije isključene)' : 'napad u imunu metu bez mogućeg switcha'); continue; }
+            }
+            acts.push(predict ? { kind: 'move', move: mv.name, target: t, mega, predict: true } : { kind: 'move', move: mv.name, target: t, mega });
+          }
+        } else if (mv.category !== 'Status' && SPREAD_T.includes(mv.target) && o.dmg && foeSlots.length && foeSlots.every((t) => immune(mv, foes[t], mega)) && !(o.predictSwitch && foeBench)) {
+          prune(foeBench ? 'napad u imunu metu (predikcije isključene)' : 'napad u imunu metu bez mogućeg switcha');
+        } else if (mv.category === 'Status' && FOE_T.includes(mv.target)) {
+          for (const t of foeSlots) acts.push({ kind: 'move', move: mv.name, target: t, mega });
+        } else {
+          acts.push({ kind: 'move', move: mv.name, target: null, mega });
+        }
+      }
+    }
+    const trapped = isTrappedBy(st, m) && !types(m).includes('Ghost') && !hasItem(m, 'Shed Shell');
+    if (trapped) prune('zarobljen (ne može switch)');
+    else if (inner && m.fakeOutOK) prune('switch odmah posle ulaska (unutar pretrage)');
+    else for (const b of st.bench[side]) if (alive(st.mons[b])) acts.push({ kind: 'switch', to: b, mega: false });
+    return acts.length ? acts : [null];
+  }
+
+  function tSideBlocks(st, t, prioBlockSide) {
+    if (prioBlockSide) return true;
+    return st.terrain === 'Psychic' && grounded(t);
+  }
+  function jointActions(st, side, opts) {
+    const a0 = monActions(st, side, 0, opts), a1 = monActions(st, side, 1, opts);
+    const out = [];
+    for (const x of a0) for (const y of a1) {
+      if (x && y && x.kind === 'switch' && y.kind === 'switch' && (x.to === y.to || (opts && opts.inner))) continue;
+      if (x && y && x.mega && y.mega) continue;
+      out.push([x, y]);
+    }
+    // never leave a side without an option (e.g. both actives can only switch inside the search, or nothing works):
+    // allow the double switch, and as a last resort "do nothing"
+    if (!out.length) {
+      for (const x of a0) for (const y of a1) if (x && y && x.kind === 'switch' && y.kind === 'switch' && x.to !== y.to) out.push([x, y]);
+      if (!out.length) out.push([a0.find((x) => x && x.kind !== 'switch') || null, a1.find((x) => x && x.kind !== 'switch') || null]);
+    }
+    return out;
+  }
+
+  function describe(st, side, joint) {
+    return joint.map((a, i) => {
+      const key = st.active[side][i];
+      if (!key || !a) return null;
+      const m = st.mons[key];
+      if (a.kind === 'switch') return `${m.name} → ${st.mons[a.to].name}`;
+      const foe = a.ally ? st.mons[st.active[side][1 - i]] : a.target != null ? st.mons[st.active[other(side)][a.target]] : null;
+      const dbl = PROTECTS.includes(a.move) && m.protectedLast ? ' (2. zaredom, 1/3)' : '';
+      return `${a.mega ? 'Mega ' : ''}${m.name}: ${a.move}${dbl}${foe ? ' → ' + foe.name : ''}${a.predict ? ' (predikcija switcha)' : ''}`;
+    }).filter(Boolean).join(' + ');
+  }
+
+  // ---------- simulation ----------
+  // dmg({atk, def, move, spread, hh, st, defSide}) -> {pct, eff}  (pct of defender max HP, median roll)
+  // tape: { forced: [bool], decisions: [{p, ch}] } — chance events (KO on a roll, speed tie) recorded in order
+  function simulate(st0, myJ, oppJ, dmg, missSet, wantLog, tape) {
+    const st = clone(st0);
+    let di = 0;
+    const minorSeen = {};
+    // minor = { w: importance } for secondary chance events (crit, flinch, secondary status/drops, full para, confusion, thaw):
+    // they default to the likelier result and are branched only for the most important few (tape.minorForced: id -> bool)
+    const decide = (p, yes, no, minor) => {
+      if (minor) {
+        if (p <= 0) return false; if (p >= 1) return true;
+        const n = (minorSeen[yes] = (minorSeen[yes] || 0) + 1);
+        const id = n > 1 ? `${yes} #${n}` : yes;
+        let ch = p >= 0.5;
+        if (tape) {
+          if (tape.minorForced && tape.minorForced.has(id)) ch = tape.minorForced.get(id);
+          if (tape.minor) tape.minor.push({ id, p, ch, yes, no, w: minor.w || 1 });
+        }
+        return ch;
+      }
+      let ch = p >= 0.5;
+      if (tape) { if (di < tape.forced.length) ch = tape.forced[di]; tape.decisions.push({ p, ch, yes, no }); }
+      di++;
+      return ch;
+    };
+    const log = wantLog ? [] : null;
+    const chosen = {}; // monKey -> action
+    const add = (side, j) => j.forEach((a, i) => { const k = st.active[side][i]; if (k && a) chosen[k] = { ...a, side, slot: i }; });
+    add('me', myJ); add('opp', oppJ);
+    const prot = {}, wide = { me: false, opp: false }, quick = { me: false, opp: false }, redirect = { me: null, opp: null }, hh = {}, moved = {}, flinch = {}, order = {}, failed = new Set();
+    // 1) switches (ordered by speed of the outgoing mon)
+    const sw = Object.entries(chosen).filter(([, a]) => a.kind === 'switch').sort((x, y) => speedOf(st, st.mons[y[0]]) - speedOf(st, st.mons[x[0]]));
+    for (const [k, a] of sw) {
+      doSwitch(st, a.side, a.slot, a.to, log);
+      moved[k] = true;
+    }
+    // 2) mega evolution
+    const megas = Object.entries(chosen).filter(([, a]) => a.kind === 'move' && a.mega).sort((x, y) => speedOf(st, st.mons[y[0]]) - speedOf(st, st.mons[x[0]]));
+    for (const [k, a] of megas) {
+      const m = st.mons[k];
+      if (!st.sides[a.side].canMega || !m.megaForm) continue;
+      m.mega = true; st.sides[a.side].canMega = false;
+      if (log) log.push(`Mega ${m.megaForm.name}`);
+      const wa = WEATHER_AB[m.megaForm.ability]; if (wa) setWeather(st, m, wa, null);
+    }
+    // 3) moves, dynamic order
+    const queue = Object.entries(chosen).filter(([, a]) => a.kind === 'move').map(([k, a]) => ({ k, a }));
+    const prio = (q) => {
+      const m = st.mons[q.k]; const mv = m.moves.find((x) => x.name === q.a.move) || { priority: 0, category: 'Status' };
+      let p = mv.priority || 0;
+      if (ab(m) === 'Prankster' && mv.category === 'Status') p += 1;
+      if (mv.name === 'Grassy Glide' && st.terrain === 'Grassy' && grounded(m)) p += 1;
+      if (ab(m) === 'Triage' && DRAIN[mv.name]) p += 3;
+      return p;
+    };
+    while (queue.length) {
+      queue.sort((x, y) => {
+        const o = (order[y.k] || 0) - (order[x.k] || 0);
+        if (o) return o;
+        const d = prio(y) - prio(x);
+        if (d) return d;
+        const sx = speedOf(st, st.mons[x.k]), sy = speedOf(st, st.mons[y.k]);
+        if (sx === sy) return x.a.side === 'opp' ? -1 : 1; // tie: opponent first (pessimistic)
+        return st.trLeft > 0 ? sx - sy : sy - sx;
+      });
+      if (queue.length > 1 && !order[queue[0].k] && !order[queue[1].k] && queue[0].a.side !== queue[1].a.side && prio(queue[0]) === prio(queue[1]) && speedOf(st, st.mons[queue[0].k]) === speedOf(st, st.mons[queue[1].k])) {
+        const meFirst = decide(0.5, `speed tie: ${st.mons[queue[0].a.side === 'me' ? queue[0].k : queue[1].k].name} prvi`, `speed tie: ${st.mons[queue[0].a.side === 'me' ? queue[1].k : queue[0].k].name} prvi`);
+        if (meFirst !== (queue[0].a.side === 'me')) { const t0 = queue[0]; queue[0] = queue[1]; queue[1] = t0; }
+        if (log) log.push(`speed tie: ${st.mons[queue[0].k].name} prvi`);
+      }
+      const q = queue.shift();
+      const m = st.mons[q.k];
+      if (!alive(m) || flinch[q.k]) { moved[q.k] = true; if (log && flinch[q.k]) log.push(`${m.name} flinch`); continue; }
+      if (!st.active[m.side].includes(q.k)) { moved[q.k] = true; continue; } // left the field (pivot, phaze, Emergency Exit)
+      if (m.status === 'slp') {
+        const wp = WAKE_P[Math.min(3, m.slpAttempts || 0)];
+        const wakes = wp >= 1 ? true : wp <= 0 ? false : decide(wp, `${m.name} se budi`, `${m.name} i dalje spava`);
+        if (!wakes) { m.slpAttempts = (m.slpAttempts || 0) + 1; moved[q.k] = true; if (log) log.push(`${m.name} spava`); continue; }
+        m.status = ''; m.slpAttempts = 0; if (log) log.push(`${m.name} se probudio`);
+      }
+      const qa = q.a; const qMove = qa && qa.kind === 'move' ? m.moves.find((x) => x.name === qa.move) : null;
+      if (m.status === 'frz') {
+        if (qMove && THAW_MOVES.includes(qMove.name)) { m.status = ''; if (log) log.push(`${m.name} se odmrzao (${qMove.name})`); }
+        else if (decide(0.2, `${m.name} se odmrzava`, `${m.name} ostaje zamrznut`, { w: 2 })) { m.status = ''; if (log) log.push(`${m.name} se odmrzao`); }
+        else { moved[q.k] = true; if (log) log.push(`${m.name} zamrznut`); continue; }
+      }
+      if (m.conf) {
+        m.confN = (m.confN || 0) + 1;
+        const endP = CONF_END_P[Math.min(4, m.confN - 1)];
+        if (endP >= 1 || (endP > 0 && decide(endP, `${m.name} više nije confused`, `${m.name} i dalje confused`, { w: 1 }))) { m.conf = 0; m.confN = 0; if (log) log.push(`${m.name} više nije confused`); }
+        else if (decide(1 / 3, `${m.name} udara sebe (confusion)`, `${m.name} prolazi kroz confusion`, { w: 2 })) {
+          m.hp = Math.max(0, m.hp - confHitPct(m)); moved[q.k] = true;
+          if (log) log.push(`${m.name} udara sebe (confusion) → ${Math.round(m.hp)}%`);
+          if (m.hp <= 0 && log) log.push(`✖ ${m.name}`);
+          continue;
+        }
+      }
+      if (m.status === 'par' && decide(0.25, `${m.name} full para`, `${m.name} se kreće uprkos paralizi`, { w: 2 })) { moved[q.k] = true; if (log) log.push(`${m.name} full para`); continue; }
+      if (m.encore && q.a.kind === 'move' && q.a.move !== m.encore.move) {
+        const em = m.moves.find((x) => x.name === m.encore.move);
+        if (em) {
+          q.a = { ...q.a, move: em.name, target: FOE_T.includes(em.target) ? (q.a.target != null ? q.a.target : 0) : null, ally: false };
+          chosen[q.k] = q.a;
+          if (log) log.push(`${m.name}: Encore → ${em.name}`);
+        }
+      }
+      const othersLeft = queue.some((x) => x.k !== q.k && alive(st.mons[x.k]) && !moved[x.k]);
+      execMove(st, m, q.a, { prot, wide, quick, redirect, hh, moved, flinch, chosen, dmg, missSet, log, prio: prio(q), decide, othersLeft, order, failed });
+      moved[q.k] = true;
+    }
+    // 4) end of turn
+    for (const side of ['me', 'opp']) for (const m of activeMons(st, side)) {
+      if (!alive(m)) continue;
+      const a = ab(m);
+      const t = types(m);
+      if (st.weather === 'Sand' && !t.some((x) => ['Rock', 'Ground', 'Steel'].includes(x)) && !['Sand Rush', 'Sand Force', 'Sand Veil', 'Overcoat', 'Magic Guard'].includes(a) && !hasItem(m, 'Safety Goggles')) m.hp -= 6.25;
+      if (m.status === 'brn') m.hp -= 6.25;
+      if (m.yawn > 0) { m.yawn--; if (m.yawn === 0 && !m.status && !(grounded(m) && (st.terrain === 'Electric' || st.terrain === 'Misty')) && !SLEEP_IMMUNE_AB.includes(a)) { m.status = 'slp'; m.slpAttempts = 0; if (log) log.push(`${m.name} zaspao (Yawn)`); } }
+      if (m.status && a === 'Hydration' && st.weather === 'Rain') { m.status = ''; if (log) log.push(`${m.name} Hydration`); }
+      if (m.status && a === 'Shed Skin' && decide(0.3, `${m.name} Shed Skin leči status`, `${m.name} Shed Skin ne leči`, { w: 1.5 })) { m.status = ''; if (log) log.push(`${m.name} Shed Skin`); }
+      if (m.status === 'psn' && a !== 'Poison Heal') m.hp -= 12.5;
+      if (m.status === 'tox' && a !== 'Poison Heal') { m.toxN = Math.min(15, (m.toxN || 0) + 1); m.hp -= 6.25 * m.toxN; }
+      if ((m.status === 'psn' || m.status === 'tox') && a === 'Poison Heal') m.hp = Math.min(100, m.hp + 12.5);
+      if (alive(m) && hasItem(m, 'Leftovers')) m.hp = Math.min(100, m.hp + 6.25);
+      if (alive(m) && st.terrain === 'Grassy' && grounded(m)) m.hp = Math.min(100, m.hp + 6.25);
+      if (alive(m) && m.seed && a !== 'Magic Guard') {
+        const d = Math.min(12.5, m.hp); m.hp -= 12.5;
+        const hk = st.active[m.seed.side][m.seed.slot]; const h = hk && st.mons[hk];
+        if (alive(h)) h.hp = Math.min(100, h.hp + d * ((m.maxHp || 100) / (h.maxHp || 100)));
+        if (log) log.push(`${m.name} Leech Seed`);
+      }
+      if (alive(m) && m.trap) {
+        if (!isTrappedBy(st, m)) m.trap = null;
+        else {
+          const src = st.mons[m.trap.by];
+          const tick = m.trap.left > 1 || decide(0.5, `${m.name}: zamka traje još turn`, `${m.name}: zamka prestaje`, { w: 0.5 });
+          if (tick && a !== 'Magic Guard') m.hp -= hasItem(src, 'Binding Band') ? 100 / 6 : 12.5;
+          m.trap = m.trap.left > 1 ? { ...m.trap, left: m.trap.left - 1 } : null;
+        }
+      }
+      if (m.hp <= 0) { m.hp = 0; if (log) log.push(`✖ ${m.name}`); }
+      sitrus(m);
+      if (alive(m) && a === 'Speed Boost') m.boosts.spe = Math.min(6, (m.boosts.spe || 0) + 1);
+    }
+    for (const side of ['me', 'opp']) for (const m of activeMons(st, side)) {
+      if (!m) continue;
+      if (m.taunt > 0) m.taunt--;
+      if (m.encore) m.encore = m.encore.left > 1 ? { ...m.encore, left: m.encore.left - 1 } : null;
+      if (m.disabled) m.disabled = m.disabled.left > 1 ? { ...m.disabled, left: m.disabled.left - 1 } : null;
+      if (alive(m) && m.perish > 0) { m.perish--; if (m.perish === 0) { m.hp = 0; if (log) log.push(`✖ ${m.name} (Perish Song)`); } }
+    }
+    for (const side of ['me', 'opp']) {
+      const sd = st.sides[side];
+      for (const k of ['tailwind', 'reflect', 'ls', 'veil']) if (sd[k] > 0) sd[k]--;
+    }
+    if (st.trLeft > 0) st.trLeft--;
+    if (st.weather && st.weatherLeft != null) { st.weatherLeft--; if (st.weatherLeft <= 0) { if (log) log.push(`kraj: ${st.weather}`); st.weather = ''; st.weatherLeft = 0; } }
+    if (st.terrain && st.terrainLeft != null) { st.terrainLeft--; if (st.terrainLeft <= 0) { if (log) log.push(`kraj: ${st.terrain} Terrain`); st.terrain = ''; st.terrainLeft = 0; } }
+    for (const k of Object.keys(st.mons)) { const mm = st.mons[k]; mm.protectedLast = !!prot[k]; mm.fakeOutOK = !!mm._entered; delete mm._entered; const lf = failed.has(k); if (lf || mm.lastFailed) mm.lastFailed = lf; }
+    st.turn = (st.turn || 0) + 1;
+    return { st, log };
+  }
+
+  function emergencyExit(st, t, L) {
+    const sd = t.side;
+    const slot = st.active[sd].indexOf(t.key);
+    const nb = st.bench[sd].map((k) => st.mons[k]).find((x) => alive(x) && !st.active[sd].includes(x.key));
+    if (slot < 0 || !nb) return;
+    doSwitch(st, sd, slot, nb.key, L, ab(t));
+  }
+  function pivot(st, m, L, why) {
+    const slot = st.active[m.side].indexOf(m.key);
+    const to = pickBench(st, m.side);
+    if (slot < 0 || !to) return;
+    doSwitch(st, m.side, slot, to, L, why);
+  }
+  function phaze(st, t, c, L, why) {
+    if (!alive(t) || ['Suction Cups', 'Guard Dog'].includes(ab(t))) { if (L) L.push(`${t.name} ostaje (${ab(t) || why})`); return; }
+    const opts = st.bench[t.side].filter((k) => alive(st.mons[k]) && !st.active[t.side].includes(k));
+    if (!opts.length) return;
+    let pick = opts[opts.length - 1];
+    for (let i = 0; i < opts.length - 1; i++) if (c.decide(1 / (opts.length - i), `${why}: izvučen ${st.mons[opts[i]].name}`, `${why}: nije ${st.mons[opts[i]].name}`, { w: 1 })) { pick = opts[i]; break; }
+    doSwitch(st, t.side, st.active[t.side].indexOf(t.key), pick, L, why);
+  }
+  // why a status move aimed at foe t does not work ('' = it works)
+  function statusBlocked(st, m, t, c, mv, bypassSub) {
+    if (!t || t.side === m.side) return '';
+    const pr = c.prot[t.key];
+    if (pr && !NO_STATUS_PROTECT.includes(pr)) return pr;
+    if (c.prio > 0 && c.quick && c.quick[t.side]) return 'Quick Guard';
+    if (ab(m) === 'Prankster' && types(t).includes('Dark')) return 'Dark tip (Prankster)';
+    if (t.sub > 0 && !bypassSub && !mv.sound && ab(m) !== 'Infiltrator') return 'Substitute';
+    if (ab(t) === 'Good as Gold') return 'Good as Gold';
+    return '';
+  }
+  function protContact(st, m, t, how, L) {
+    if (how === 'Spiky Shield') m.hp -= 12.5;
+    else if (how === 'Baneful Bunker' && canStatus(st, m, 'psn', t, '')) inflict(m, 'psn', L, how);
+    else if (how === 'Burning Bulwark' && canStatus(st, m, 'brn', t, '')) inflict(m, 'brn', L, how);
+    else if (how === "King's Shield") applyBoosts(st, m, { atk: -1 }, true, L);
+    else if (how === 'Silk Trap') applyBoosts(st, m, { spe: -1 }, true, L);
+    else if (how === 'Obstruct') applyBoosts(st, m, { def: -2 }, true, L);
+  }
+  // can target t receive status s (from mover src, via move mvName)?
+  function canStatus(st, t, s, src, mvName) {
+    if (!t || !alive(t) || t.status) return false;
+    const ty = types(t), a = ab(t);
+    if (['Comatose', 'Purifying Salt'].includes(a)) return false;
+    if (grounded(t) && st.terrain === 'Misty') return false;
+    if (a === 'Leaf Guard' && st.weather === 'Sun') return false;
+    if (s === 'brn') return !ty.includes('Fire') && !['Water Veil', 'Water Bubble', 'Thermal Exchange'].includes(a);
+    if (s === 'par') return !ty.includes('Electric') && a !== 'Limber' && !(mvName === 'Thunder Wave' && ty.includes('Ground'));
+    if (s === 'psn' || s === 'tox') return (!(ty.includes('Poison') || ty.includes('Steel')) || (src && ab(src) === 'Corrosion')) && !['Immunity', 'Pastel Veil'].includes(a);
+    if (s === 'frz') return !ty.includes('Ice') && a !== 'Magma Armor' && st.weather !== 'Sun';
+    if (s === 'slp') return !(grounded(t) && st.terrain === 'Electric') && !SLEEP_IMMUNE_AB.includes(a);
+    return true;
+  }
+  function inflict(t, s, L, why) {
+    t.status = s; if (s === 'tox') t.toxN = 0; if (s === 'slp') { t.slpAttempts = 0; t.yawn = 0; }
+    if (L) L.push(`${t.name}: ${STATUS_NAME[s] || s}${why ? ' (' + why + ')' : ''}`);
+  }
+  function critStage(m, mv) {
+    if (mv.willCrit) return 3;
+    let s2 = (mv.critRatio || 1) - 1;
+    if (ab(m) === 'Super Luck') s2++;
+    if (hasItem(m, 'Scope Lens') || hasItem(m, 'Razor Claw')) s2++;
+    if (m.focusEnergy) s2 += 2;
+    return Math.min(3, s2);
+  }
+  // confusion self-hit: 40 BP typeless physical with own Atk/Def (boosts included), as % of own max HP
+  function confHitPct(m) {
+    if (!m.atkStat || !m.defStat || !m.maxHp) return 10;
+    const sm = (x) => (x > 0 ? (2 + x) / 2 : 2 / (2 - x));
+    const A = m.atkStat * sm((m.boosts && m.boosts.atk) || 0), D = m.defStat * sm((m.boosts && m.boosts.def) || 0);
+    let d = Math.floor(Math.floor(Math.floor(2 * 50 / 5 + 2) * 40 * A / D) / 50) + 2;
+    d = d * 0.925; if (m.status === 'brn') d *= 0.5;
+    return (100 * d) / m.maxHp;
+  }
+  function secsOf(mv) {
+    if (mv.sec) return mv.sec;
+    if (SECONDARY_DROP[mv.name]) return [{ chance: 100, boosts: SECONDARY_DROP[mv.name] }];
+    return [];
+  }
+  const boostTxt = (b) => Object.entries(b).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ');
+  // moves whose secondary picks a random status (Dire Claw: 50% → poison/paralysis/sleep; Tri Attack: 20% → burn/paralysis/freeze)
+  const RANDOM_STATUS = { 'Dire Claw': [50, ['psn', 'par', 'slp']], 'Tri Attack': [20, ['brn', 'par', 'frz']] };
+  function secondaryOn(st, m, t, mv, c, L) {
+    if (!alive(t)) return;
+    const sg = ab(m) === 'Serene Grace' ? 2 : 1;
+    const rs = RANDOM_STATUS[mv.name];
+    if (rs && !t.status && c.decide(Math.min(100, rs[0] * sg) / 100, `${m.name} ${mv.name}: status na ${t.name}`, `${mv.name} bez statusa (${t.name})`, { w: 2 })) {
+      const pick = c.decide(1 / 3, `${mv.name} → ${STATUS_NAME[rs[1][0]]}`, `${mv.name} nije ${STATUS_NAME[rs[1][0]]}`, { w: 1 }) ? rs[1][0]
+        : c.decide(1 / 2, `${mv.name} → ${STATUS_NAME[rs[1][1]]}`, `${mv.name} → ${STATUS_NAME[rs[1][2]]}`, { w: 1 }) ? rs[1][1] : rs[1][2];
+      if (canStatus(st, t, pick, m, mv.name)) inflict(t, pick, L, mv.name);
+    }
+    for (const sc of secsOf(mv)) {
+      const ch = Math.min(100, (sc.chance || 100) * sg) / 100;
+      if (sc.status && canStatus(st, t, sc.status, m, mv.name)) {
+        if (ch >= 1 || c.decide(ch, `${m.name} ${mv.name} ${STATUS_NAME[sc.status] || sc.status} na ${t.name}`, `bez ${STATUS_NAME[sc.status] || sc.status} (${mv.name} → ${t.name})`, { w: sc.status === 'frz' || sc.status === 'slp' ? 2.5 : 1.5 })) inflict(t, sc.status, L, mv.name);
+      }
+      if (sc.flinch && mv.name !== 'Fake Out' && !c.moved[t.key] && ab(t) !== 'Inner Focus') {
+        const ta = c.chosen[t.key];
+        if (ta && ta.kind === 'move' && (ch >= 1 || c.decide(ch, `${m.name} ${mv.name} flinch na ${t.name}`, `${t.name} bez flincha (${mv.name})`, { w: 2.5 }))) c.flinch[t.key] = true;
+      }
+      if (sc.conf && !t.conf && ab(t) !== 'Own Tempo' && !(grounded(t) && st.terrain === 'Misty')) {
+        if (ch >= 1 || c.decide(ch, `${m.name} ${mv.name} confusion na ${t.name}`, `bez confusiona (${mv.name} → ${t.name})`, { w: 1.5 })) { t.conf = 1; t.confN = 0; if (L) L.push(`${t.name} confused`); }
+      }
+      if (sc.boosts) {
+        if (ch >= 1 || c.decide(ch, `${m.name} ${mv.name}: ${t.name} ${boostTxt(sc.boosts)}`, `${mv.name} bez pada statova (${t.name})`, { w: 1 })) applyBoosts(st, t, sc.boosts, true, L);
+      }
+    }
+  }
+  function sitrus(m) {
+    if (alive(m) && m.hp <= 50 && hasItem(m, 'Sitrus Berry')) { m.hp = Math.min(100, m.hp + 25); m.itemGone = true; m.unburdenOn = true; }
+  }
+
+  function execMove(st, m, a, c) {
+    const mv = m.moves.find((x) => x.name === a.move);
+    if (!mv) return;
+    const side = m.side, foeSide = other(side);
+    const L = c.log;
+    c.failed.delete(m.key);
+    const failMove = (why) => { c.failed.add(m.key); if (L) L.push(`${m.name} ${mv.name}: ${why}`); };
+    if (m.taunt > 0 && mv.category === 'Status') return failMove('Taunt ne dozvoljava');
+    if (m.disabled && m.disabled.move === mv.name) return failMove('Disable');
+    if (imprisoned(st, m, mv.name)) return failMove('Imprison');
+    if (choiceItem(m) && !m.choiceLock) m.choiceLock = mv.name;
+    m.lastMove = mv.name; m.lastTarget = a.target;
+    const ally = activeMons(st, side).find((x) => x && x.key !== m.key);
+    if (mv.category === 'Status') {
+      const n = mv.name;
+      const foeT = () => { const t = a.target != null ? st.mons[st.active[foeSide][a.target]] : null; return alive(t) ? t : activeMons(st, foeSide).find(alive); };
+      const missed = () => c.missSet && c.missSet.has(m.key);
+      const aromaVeil = (t) => activeMons(st, t.side).some((x) => alive(x) && ab(x) === 'Aroma Veil');
+      if (PROTECTS.includes(n)) {
+        if (m.protectedLast && c.missSet && c.missSet.has(m.key)) return failMove('2. zaredom nije uspeo');
+        // Protect fails when nobody acts after the user (e.g. 1v1 Protect vs Protect: the slower one fails)
+        if (!c.othersLeft) return failMove('ne uspeva (poslednji na potezu)');
+        c.prot[m.key] = n; if (L) L.push(`${m.name} ${n}`); return;
+      }
+      if (n === 'Wide Guard') { if (!c.othersLeft) return failMove('ne uspeva (poslednji na potezu)'); c.wide[side] = true; if (L) L.push(`${m.name} Wide Guard`); return; }
+      if (n === 'Quick Guard') { if (!c.othersLeft) return failMove('ne uspeva (poslednji na potezu)'); c.quick[side] = true; if (L) L.push(`${m.name} Quick Guard`); return; }
+      if (n === 'Taunt') {
+        const t = foeT(); if (!t) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, true); if (why) return failMove(why);
+        if (t.taunt > 0 || ab(t) === 'Oblivious' || aromaVeil(t)) return failMove('ne radi');
+        t.taunt = c.moved[t.key] ? 4 : 3; if (L) L.push(`${m.name} Taunt → ${t.name}`); return;
+      }
+      if (n === 'Encore') {
+        const t = foeT(); if (!t) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, true); if (why) return failMove(why);
+        if (t.encore || !t.lastMove || ['Encore', 'Transform', 'Mimic', 'Struggle'].includes(t.lastMove) || !t.moves.some((x) => x.name === t.lastMove) || aromaVeil(t)) return failMove('ne radi');
+        t.encore = { move: t.lastMove, left: c.moved[t.key] ? 4 : 3 }; if (L) L.push(`${m.name} Encore → ${t.name} (${t.lastMove})`); return;
+      }
+      if (n === 'Disable') {
+        const t = foeT(); if (!t) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, true); if (why) return failMove(why);
+        if (t.disabled || !t.lastMove || aromaVeil(t)) return failMove('ne radi');
+        t.disabled = { move: t.lastMove, left: c.moved[t.key] ? 5 : 4 }; if (L) L.push(`${m.name} Disable → ${t.name} (${t.lastMove})`); return;
+      }
+      if (n === 'Imprison') { m.imprison = true; if (L) L.push(`${m.name} Imprison`); return; }
+      if (n === 'Perish Song') {
+        for (const x of [...activeMons(st, 'me'), ...activeMons(st, 'opp')]) if (alive(x) && !x.perish && ab(x) !== 'Soundproof') x.perish = 4;
+        if (L) L.push(`${m.name} Perish Song`); return;
+      }
+      if (n === 'Substitute') {
+        if (m.sub > 0 || m.hp <= 25) return failMove('ne može');
+        m.hp -= 25; m.sub = 25; if (L) L.push(`${m.name} Substitute`); return;
+      }
+      if (n === 'Leech Seed') {
+        const t = foeT(); if (!t) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, false); if (why) return failMove(why);
+        if (missed()) return failMove('promašuje');
+        if (types(t).includes('Grass') || t.seed) return failMove('ne radi');
+        t.seed = { side, slot: st.active[side].indexOf(m.key) }; if (L) L.push(`${m.name} Leech Seed → ${t.name}`); return;
+      }
+      if (n === 'Roar' || n === 'Whirlwind') {
+        const t = foeT(); if (!t) return failMove('nema mete');
+        if (ab(t) === 'Good as Gold' || (ab(m) === 'Prankster' && types(t).includes('Dark'))) return failMove('ne radi');
+        phaze(st, t, c, L, n); return;
+      }
+      if (n === 'Haze') { for (const x of [...activeMons(st, 'me'), ...activeMons(st, 'opp')]) if (x) x.boosts = {}; if (L) L.push(`${m.name} Haze`); return; }
+      if (n === 'Skill Swap') {
+        const t = a.ally ? ally : foeT(); if (!alive(t)) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, true); if (why) return failMove(why);
+        const ma = ab(m), ta = ab(t);
+        if (!ma || !ta || NO_SWAP_AB.includes(ma) || NO_SWAP_AB.includes(ta)) return failMove('ne radi');
+        m.abOverride = ta; t.abOverride = ma;
+        if (L) L.push(`${m.name} Skill Swap: ${m.name} → ${ta}, ${t.name} → ${ma}`);
+        onEntry(st, m, L); onEntry(st, t, L); return;
+      }
+      if (n === 'Trick' || n === 'Switcheroo') {
+        const t = a.ally ? ally : foeT(); if (!alive(t)) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, false); if (why) return failMove(why);
+        const itemOf = (x) => (x.itemGone || x.mega ? '' : x.item || '');
+        const holdsStone = (x) => !!x.megaForm || x.mega;
+        const mi = itemOf(m), ti = itemOf(t);
+        if ((!mi && !ti) || holdsStone(m) || holdsStone(t) || ab(t) === 'Sticky Hold') return failMove('ne radi');
+        m.item = ti; m.itemGone = !ti; t.item = mi; t.itemGone = !mi;
+        if (!ti) m.unburdenOn = true; if (!mi) t.unburdenOn = true;
+        m.choiceLock = null; t.choiceLock = null;
+        if (L) L.push(`${m.name} ${n}: ${m.name} dobija ${ti || 'ništa'}, ${t.name} dobija ${mi || 'ništa'}`);
+        return;
+      }
+      if (n === 'Instruct') {
+        const t = ally;
+        if (!alive(t) || !t.lastMove || NO_INSTRUCT.includes(t.lastMove) || !t.moves.some((x) => x.name === t.lastMove)) return failMove('ne radi');
+        if (L) L.push(`${m.name} Instruct → ${t.name} (${t.lastMove})`);
+        const save = c.failed.has(t.key);
+        execMove(st, t, { kind: 'move', move: t.lastMove, target: t.lastTarget, side: t.side }, { ...c, othersLeft: true, prio: 0 });
+        if (save) c.failed.add(t.key); else c.failed.delete(t.key);
+        return;
+      }
+      if (n === 'After You' || n === 'Quash') {
+        const t = n === 'After You' ? (a.ally ? ally : foeT()) : foeT();
+        if (!alive(t) || c.moved[t.key]) return failMove('ne radi');
+        c.order[t.key] = n === 'After You' ? 1000 : -1000; if (L) L.push(`${m.name} ${n} → ${t.name}`); return;
+      }
+      if (n === 'Ally Switch') {
+        if (!alive(ally)) return failMove('nema partnera');
+        const i0 = st.active[side].indexOf(m.key), i1 = st.active[side].indexOf(ally.key);
+        st.active[side][i0] = ally.key; st.active[side][i1] = m.key;
+        if (L) L.push(`${m.name} Ally Switch`); return;
+      }
+      if (n === 'Teleport') { pivot(st, m, L, 'Teleport'); return; }
+      if (n === 'Follow Me' || n === 'Rage Powder') { c.redirect[side] = { key: m.key, powder: n === 'Rage Powder' }; if (L) L.push(`${m.name} ${n}`); return; }
+      if (n === 'Helping Hand') { if (alive(ally) && !c.moved[ally.key]) c.hh[ally.key] = true; if (L) L.push(`${m.name} Helping Hand`); return; }
+      if (n === 'Tailwind') { if (!st.sides[side].tailwind) st.sides[side].tailwind = 4; if (L) L.push(`${m.name} Tailwind`); return; }
+      if (n === 'Trick Room') {
+        st.trLeft = st.trLeft > 0 ? 0 : 5; if (L) L.push(`${m.name} Trick Room${st.trLeft ? '' : ' (ukinut)'}`);
+        if (st.trLeft) for (const x of [...activeMons(st, 'me'), ...activeMons(st, 'opp')]) if (alive(x) && hasItem(x, 'Room Service')) { applyBoosts(st, x, { spe: -1 }, false, L); x.itemGone = true; x.unburdenOn = true; }
+        return;
+      }
+      if (n === 'Reflect') { st.sides[side].reflect = 5; return; }
+      if (n === 'Light Screen') { st.sides[side].ls = 5; return; }
+      if (n === 'Aurora Veil') { if (st.weather === 'Snow') st.sides[side].veil = 5; return; }
+      if (n === 'Coaching') { if (alive(ally)) applyBoosts(st, ally, { atk: 1, def: 1 }, false, L); return; }
+      if (SELF_BOOST_STATUS[n]) { applyBoosts(st, m, SELF_BOOST_STATUS[n], false, L); return; }
+      if (SLEEP_MOVES[n] !== undefined || n === 'Yawn') {
+        const t = a.target != null ? st.mons[st.active[foeSide][a.target]] : null;
+        const tgts = a.target == null && n === 'Dark Void' ? activeMons(st, foeSide).filter(alive) : [alive(t) ? t : activeMons(st, foeSide).find(alive)].filter(Boolean);
+        for (const tgt of tgts) {
+        const blocked = statusBlocked(st, m, tgt, c, mv, false) || tgt.status || (grounded(tgt) && (st.terrain === 'Electric' || st.terrain === 'Misty')) || SLEEP_IMMUNE_AB.includes(ab(tgt))
+          || (SLEEP_MOVES[n] === 1 && (types(tgt).includes('Grass') || ab(tgt) === 'Overcoat' || hasItem(tgt, 'Safety Goggles')));
+        if (blocked) { if (L) L.push(`${m.name} ${n} → ${tgt.name}: ne radi`); continue; }
+        if (c.missSet && c.missSet.has(m.key)) { if (L) L.push(`${m.name} ${n} promašuje`); continue; }
+        if (n === 'Yawn') { if (!tgt.yawn) tgt.yawn = 2; if (L) L.push(`${m.name} Yawn → ${tgt.name} (zaspaće na kraju sledećeg turna)`); continue; }
+        tgt.status = 'slp'; tgt.slpAttempts = 0; tgt.yawn = 0;
+        if (L) L.push(`${m.name} ${n} → ${tgt.name} zaspao`);
+        }
+        return;
+      }
+      if (STATUS_MOVES[n]) {
+        const sm = STATUS_MOVES[n];
+        const t = a.target != null ? st.mons[st.active[foeSide][a.target]] : null;
+        const tgt = alive(t) ? t : activeMons(st, foeSide).find(alive);
+        if (!tgt) return;
+        const powderImm = sm.powder && (types(tgt).includes('Grass') || ab(tgt) === 'Overcoat' || hasItem(tgt, 'Safety Goggles'));
+        if (statusBlocked(st, m, tgt, c, mv, false) || powderImm) { c.failed.add(m.key); if (L) L.push(`${m.name} ${n} → ${tgt.name}: ne radi`); return; }
+        if (c.missSet && c.missSet.has(m.key)) { if (L) L.push(`${m.name} ${n} promašuje`); return; }
+        if (sm.boosts) applyBoosts(st, tgt, sm.boosts, false, L);
+        if (sm.status) { if (canStatus(st, tgt, sm.status, m, n)) inflict(tgt, sm.status, L, n); else if (L) L.push(`${m.name} ${n} → ${tgt.name}: ne radi`); }
+        if (sm.conf) { if (!tgt.conf && !(grounded(tgt) && st.terrain === 'Misty') && ab(tgt) !== 'Own Tempo') { tgt.conf = 1; tgt.confN = 0; if (L) L.push(`${tgt.name} confused (${n})`); } }
+        return;
+      }
+      if (n === 'Focus Energy') { m.focusEnergy = true; if (L) L.push(`${m.name} Focus Energy`); return; }
+      if (n === 'Parting Shot') {
+        const t = foeT(); if (!t) return failMove('nema mete');
+        const why = statusBlocked(st, m, t, c, mv, true); if (why) return failMove(why);
+        applyBoosts(st, t, { atk: -1, spa: -1 }, true, L);
+        pivot(st, m, L, 'Parting Shot');
+        return;
+      }
+      if (n === 'Electro Shot' || n === 'Solar Beam') return;
+      if (L) L.push(`${m.name} ${n}`);
+      return;
+    }
+    // damaging move
+    if (mv.name === 'Fake Out' && !m.fakeOutOK) return failMove('fail');
+    const bpMult = ['Stomping Tantrum', 'Temper Flare'].includes(mv.name) && m.lastFailed ? 2 : 1;
+    if (mv.name === 'Electro Shot') {
+      applyBoosts(st, m, { spa: 1 }, false, null);
+      if (st.weather !== 'Rain') { if (L) L.push(`${m.name} Electro Shot (punjenje)`); return; }
+    }
+    if (mv.name === 'Solar Beam' && st.weather !== 'Sun') { if (L) L.push(`${m.name} Solar Beam (punjenje)`); return; }
+    let targets;
+    const foes = activeMons(st, foeSide).filter(alive);
+    const isSpreadType = SPREAD_T.includes(mv.target) || (mv.name === 'Expanding Force' && st.terrain === 'Psychic' && grounded(m));
+    if (isSpreadType) {
+      targets = foes.slice();
+      if (mv.target === 'allAdjacent' && alive(ally)) targets.push(ally);
+    } else {
+      let t = a.target != null ? st.mons[st.active[foeSide][a.target]] : null;
+      const rd = c.redirect[foeSide];
+      if (rd && alive(st.mons[rd.key]) && !(rd.powder && (types(m).includes('Grass') || hasItem(m, 'Safety Goggles')))) t = st.mons[rd.key];
+      const rod = activeMons(st, foeSide).concat(alive(ally) ? [ally] : []).find((x) => alive(x) && ((ab(x) === 'Lightning Rod' && mv.type === 'Electric') || (ab(x) === 'Storm Drain' && mv.type === 'Water')));
+      if (rod && rod.key !== m.key) { t = rod; applyBoosts(st, rod, { spa: 1 }, false, null); if (L) L.push(`${rod.name} ${ab(rod)} vuče ${mv.name}`); }
+      if (!alive(t)) t = foes[0] || null;
+      targets = t ? [t] : [];
+    }
+    if (!targets.length) return failMove('nema mete');
+    const spread = isSpreadType && targets.length > 1;
+    const p = c.prio;
+    let dealtTotal = 0, hitAny = false;
+    for (const t of targets) {
+      const tSide = t.side;
+      if (c.prot[t.key]) { if (mv.contact && alive(m) && t.side !== side) protContact(st, m, t, c.prot[t.key], L); if (L) L.push(`${m.name} ${mv.name} → ${t.name}: ${c.prot[t.key]}`); continue; }
+      if (c.wide[tSide] && isSpreadType && tSide !== side) { if (L) L.push(`${m.name} ${mv.name} → ${t.name}: Wide Guard`); continue; }
+      if (p > 0 && tSide !== side) {
+        if (st.terrain === 'Psychic' && grounded(t)) { if (L) L.push(`${m.name} ${mv.name}: blokiran Psychic Terrainom`); continue; }
+        if (activeMons(st, tSide).some((x) => alive(x) && PRIO_BLOCK_AB.includes(ab(x)))) { if (L) L.push(`${m.name} ${mv.name}: blokiran (Armor Tail/Queenly Majesty)`); continue; }
+        if (c.quick[tSide]) { if (L) L.push(`${m.name} ${mv.name} → ${t.name}: Quick Guard`); continue; }
+      }
+      if (mv.name === 'Sucker Punch') {
+        const ta = c.chosen[t.key];
+        const tMove = ta && ta.kind === 'move' ? st.mons[t.key].moves.find((x) => x.name === ta.move) : null;
+        if (c.moved[t.key] || !tMove || tMove.category === 'Status') { if (L) L.push(`${m.name} Sucker Punch fail`); continue; }
+      }
+      if (c.missSet && c.missSet.has(m.key)) { if (L) L.push(`${m.name} ${mv.name} → ${t.name}: promašaj`); continue; }
+      let r = c.dmg({ atk: m, def: t, move: mv, spread, hh: !!c.hh[m.key], st, defSide: tSide, bpMult });
+      let critTxt = '';
+      if (r && r.pct && !['Battle Armor', 'Shell Armor'].includes(ab(t))) {
+        const cp = CRIT_P[Math.max(0, critStage(m, mv))];
+        const rc = c.dmg({ atk: m, def: t, move: mv, spread, hh: !!c.hh[m.key], st, defSide: tSide, crit: true, bpMult });
+        if (rc && rc.pct) {
+          if (cp >= 1) { r = rc; critTxt = ' crit'; }
+          else {
+            const ko = (x) => (x.rolls ? x.rolls.filter((y) => y >= t.hp).length / x.rolls.length : (x.pct >= t.hp ? 1 : 0));
+            const sashSaves = t.hp >= 100 && hasItem(t, 'Focus Sash');
+            // branch a crit only where it changes whether the hit KOs
+            if (!sashSaves && ko(rc) > ko(r) + 0.01 && c.decide(cp, `${m.name} ${mv.name} crit na ${t.name}`, `bez crita (${m.name} ${mv.name})`, { w: 4 })) { r = rc; critTxt = ' crit'; }
+          }
+        }
+      }
+      let pct = r ? r.pct : 0;
+      if (!pct) { if (L) L.push(`${m.name} ${mv.name} → ${t.name}: 0%`); continue; }
+      hitAny = true;
+      if (t.sub > 0 && t.side !== side && !mv.sound && ab(m) !== 'Infiltrator') {
+        const d = Math.min(t.sub, pct);
+        t.sub = Math.max(0, t.sub - pct);
+        dealtTotal += d * ((t.maxHp || 100) / (m.maxHp || 100));
+        if (L) L.push(`${m.name} ${mv.name} → ${t.name}: Substitute ${t.sub > 0 ? 'izdržao' : 'pukao'}`);
+        continue;
+      }
+      const before = t.hp;
+      const rolls = r.rolls && r.rolls.length ? r.rolls : null;
+      const maxRoll = rolls ? rolls[rolls.length - 1] : pct;
+      let chance = '';
+      const sash = before >= 100 && maxRoll >= 100 && hasItem(t, 'Focus Sash');
+      {
+        if (rolls) {
+          const koN = rolls.filter((x) => x >= before).length;
+          if (koN > 0 && koN < rolls.length) {
+            const p = koN / rolls.length;
+            const ko = c.decide(p, `${m.name} ${mv.name} KO-uje ${t.name}`, `${t.name} preživi ${mv.name}`);
+            const surv = rolls.filter((x) => x < before);
+            pct = ko ? before : surv.reduce((a2, b2) => a2 + b2, 0) / surv.length;
+            chance = ` (${ko ? 'KO' : 'preživeo'}, KO šansa ${Math.round(p * 100)}%)`;
+          }
+        }
+        t.hp = Math.max(0, t.hp - pct);
+        if (sash && t.hp <= 0) { t.hp = 0.5; t.itemGone = true; t.unburdenOn = true; chance += ' (Focus Sash)'; }
+      }
+      const dealt = before - t.hp;
+      dealtTotal += dealt * ((t.maxHp || 100) / (m.maxHp || 100));
+      if (RESIST_BERRY[t.item] && !t.itemGone && RESIST_BERRY[t.item] === mv.type && (r.eff > 1 || t.item === 'Chilan Berry')) { t.itemGone = true; t.unburdenOn = true; }
+      if (L) L.push(`${m.name} ${mv.name}${critTxt} → ${t.name} ${Math.round(before)}→${Math.round(t.hp)}%${chance}`);
+      if (t.hp <= 0) { t.hp = 0; if (L) L.push(`✖ ${t.name}`); }
+      else {
+        sitrus(t);
+        if (['Emergency Exit', 'Wimp Out'].includes(ab(t)) && before >= 50 && t.hp < 50 && tSide !== side) emergencyExit(st, t, L);
+        if (ab(t) === 'Stamina') applyBoosts(st, t, { def: 1 }, false, null);
+        if (mv.name === 'Fake Out' && !c.moved[t.key] && ab(t) !== 'Inner Focus' && !hasItem(t, 'Covert Cloak')) c.flinch[t.key] = true;
+        if (tSide !== side && ab(m) !== 'Sheer Force' && !hasItem(t, 'Covert Cloak') && ab(t) !== 'Shield Dust') secondaryOn(st, m, t, mv, c, L);
+        if ((mv.type === 'Fire' || mv.name === 'Scald' || mv.name === 'Scorching Sands') && t.status === 'frz') { t.status = ''; if (L) L.push(`${t.name} se odmrzao`); }
+        if (mv.name === 'Knock Off' && t.item && !t.itemGone && !t.mega) { t.itemGone = true; t.unburdenOn = true; }
+        if (mv.name === 'Clear Smog') t.boosts = {};
+        if (TRAP_MOVES.includes(mv.name) && !t.trap) t.trap = { by: m.key, left: hasItem(m, 'Grip Claw') ? 7 : 4 };
+        if (ab(t) === 'Cursed Body' && tSide !== side && alive(m) && !m.disabled && c.decide(0.3, `${t.name} Cursed Body: ${mv.name} disable-ovan`, `bez Cursed Body (${mv.name})`, { w: 1.5 })) { m.disabled = { move: mv.name, left: 5 }; if (L) L.push(`${m.name}: ${mv.name} disable-ovan (Cursed Body)`); }
+        if (PHAZE_DMG.includes(mv.name) && tSide !== side && st.active[tSide].includes(t.key)) phaze(st, t, c, L, mv.name);
+      }
+      if (mv.contact) {
+        const CS = { Static: 'par', 'Flame Body': 'brn', 'Poison Point': 'psn' }[ab(t)];
+        if (CS && alive(m) && canStatus(st, m, CS, t, '') && c.decide(0.3, `${t.name} ${ab(t)}: ${STATUS_NAME[CS]} na ${m.name}`, `bez ${ab(t)} (${m.name})`, { w: 1.5 })) inflict(m, CS, L, ab(t));
+        if (ab(t) === 'Effect Spore' && alive(m) && !m.status && !types(m).includes('Grass') && ab(m) !== 'Overcoat' && !hasItem(m, 'Safety Goggles')) {
+          for (const [s3, p3] of [['slp', 0.11], ['par', 0.10 / 0.89], ['psn', 0.09 / 0.79]]) {
+            if (canStatus(st, m, s3, t, '') && c.decide(p3, `Effect Spore: ${STATUS_NAME[s3]} na ${m.name}`, `bez Effect Spore ${STATUS_NAME[s3]} (${m.name})`, { w: 1.5 })) { inflict(m, s3, L, 'Effect Spore'); break; }
+          }
+        }
+        if (['Rough Skin', 'Iron Barbs'].includes(ab(t))) m.hp -= 12.5;
+        if (hasItem(t, 'Rocky Helmet')) m.hp -= 16.67;
+      }
+    }
+    c.hh[m.key] = false;
+    if (hitAny) c.failed.delete(m.key); else c.failed.add(m.key);
+    if (m.hp <= 0 && !hitAny) { m.hp = 0; if (L) L.push(`✖ ${m.name}`); }
+    if (hitAny) {
+      if (SELF_DROP[mv.name]) applyBoosts(st, m, SELF_DROP[mv.name], false, null);
+      if (ab(m) !== 'Sheer Force') for (const sc of secsOf(mv)) {
+        if (!sc.self) continue;
+        const ch = Math.min(100, (sc.chance || 100) * (ab(m) === 'Serene Grace' ? 2 : 1)) / 100;
+        if (ch >= 1 || c.decide(ch, `${m.name} ${mv.name}: ${boostTxt(sc.self)}`, `${m.name} ${mv.name}: bez boosta`, { w: 1 })) applyBoosts(st, m, sc.self, false, L);
+      }
+      if (RECOIL[mv.name]) m.hp -= dealtTotal * RECOIL[mv.name];
+      if (DRAIN[mv.name]) m.hp = Math.min(100, m.hp + dealtTotal * DRAIN[mv.name]);
+      if (hasItem(m, 'Life Orb')) m.hp -= 10;
+      if (m.hp <= 0) { m.hp = 0; if (L) L.push(`✖ ${m.name}`); } else sitrus(m);
+      if (PIVOT_DMG.includes(mv.name) && alive(m)) pivot(st, m, L, mv.name);
+    }
+  }
+
+  // ---------- scoring ----------
+  const DEFAULT_W = { trThreat: 0.6, speed: 0.08, sub: 0.08, seed: 0.04, trapped: 0.03, sporedne: 2, freeze: 0.4, par: 0.12, burn: 0.25, poison: 0.06, conf: 0.12, sleep: 0.35, alive: 0.6, hp: 0.4, boostOff: 0.08, boostDef: 0.04, boostSpe: 0.05, weather: 0.15, key: 0.4, mega: 0.1 };
+  // keyPieces: { mySpeciesBase: [opponent species base names] }
+  function score(st, W, keyPieces) {
+    const w = { ...DEFAULT_W, ...(W || {}) };
+    const base = (n) => String(n).replace(/-Mega.*$/, '');
+    const oppAlive = new Set(Object.values(st.mons).filter((m) => m.side === 'opp' && m.inPlay && alive(m)).map((m) => base(m.name)));
+    let s = 0;
+    for (const m of Object.values(st.mons)) {
+      if (!m.inPlay) continue;
+      const sign = m.side === 'me' ? 1 : -1;
+      if (!alive(m)) continue;
+      let v = w.alive + w.hp * (m.hp / 100);
+      if (m.status === 'slp') v *= 1 - w.sleep * (1 - (m.slpAttempts || 0) / 3);
+      else if (m.status === 'frz') v *= 1 - w.freeze;
+      else if (m.yawn > 0) v *= 1 - w.sleep * 0.6;
+      if (m.status === 'par') v *= 1 - w.par;
+      if (m.status === 'brn' && ab(m) !== 'Guts') { const ph = m.moves.filter((x) => x.category === 'Physical').length, spc = m.moves.filter((x) => x.category === 'Special').length; if (ph > spc) v *= 1 - w.burn; }
+      if ((m.status === 'psn' || m.status === 'tox') && ab(m) !== 'Poison Heal') v *= 1 - w.poison;
+      if (m.conf) v *= 1 - w.conf;
+      if (m.perish > 0) {
+        const canOut = st.bench[m.side].some((k) => alive(st.mons[k]) && !st.active[m.side].includes(k));
+        v *= (canOut ? [1, 0.8, 0.9, 0.95, 1] : [1, 0.05, 0.4, 0.7, 0.85])[Math.min(4, m.perish)];
+      }
+      if (m.sub > 0) v += w.sub * (m.sub / 25);
+      if (m.seed) v -= w.seed;
+      if (m.trap) v -= w.trapped;
+      if (m.side === 'me' && keyPieces) {
+        const tg = keyPieces[base(m.name)] || [];
+        const n = tg.filter((x) => oppAlive.has(base(x))).length;
+        v *= 1 + w.key * n;
+      }
+      const isActive = st.active[m.side].includes(m.key);
+      if (isActive) {
+        const b = m.boosts || {};
+        v += w.boostOff * ((b.atk || 0) + (b.spa || 0)) + w.boostDef * ((b.def || 0) + (b.spd || 0)) + w.boostSpe * (b.spe || 0);
+      }
+      s += sign * v;
+    }
+    // speed control (Tailwind / Trick Room): per remaining turn, how much it changes who moves first
+    const twM = st.sides.me.tailwind || 0, twO = st.sides.opp.tailwind || 0, trl = st.trLeft || 0;
+    const horizon = Math.min(5, Math.max(twM, twO, trl));
+    if (horizon > 0 && w.speed) {
+      const a0 = speedAdv(st, 0, 0, false);
+      let acc = 0, f = 1;
+      for (let t = 1; t <= horizon; t++) { acc += f * (speedAdv(st, twM >= t ? 1 : 0, twO >= t ? 1 : 0, trl >= t) - a0); f *= 0.8; }
+      s += w.speed * acc;
+    }
+    // Trick Room threat: TR not up, but a side still has a setter. Each side only sets it if it helps them.
+    if (w.speed && w.trThreat && !(trl > 0)) {
+      const setterP = (side) => {
+        let pr = 0;
+        for (const m of Object.values(st.mons)) {
+          if (m.side !== side || !m.inPlay || !alive(m) || !m.moves.some((x) => x.name === 'Trick Room')) continue;
+          if (imprisoned(st, m, 'Trick Room')) continue;
+          let q = st.active[side].includes(m.key) ? 0.7 : 0.35;
+          if (m.taunt > 0) q *= 0.2;
+          pr = Math.max(pr, q);
+        }
+        return pr;
+      };
+      const pO = setterP('opp'), pM = setterP('me');
+      if (pO || pM) {
+        // TR set next turn (priority -7) is active the 4 turns after it
+        let g = 0, f = 0.8;
+        for (let t = 2; t <= 5; t++) { const a = twM >= t ? 1 : 0, b = twO >= t ? 1 : 0; g += f * (speedAdv(st, a, b, true) - speedAdv(st, a, b, false)); f *= 0.8; }
+        s += w.speed * w.trThreat * (pO * Math.min(g, 0) + pM * Math.max(g, 0));
+      }
+    }
+    if (st.weather) {
+      const fav = (side) => Object.values(st.mons).some((m) => m.side === side && alive(m) && m.inPlay && (WEATHER_AB[ab(m)] === st.weather || SPEED_AB[ab(m)] === st.weather || (m.megaForm && WEATHER_AB[m.megaForm.ability] === st.weather)));
+      s += w.weather * ((fav('me') ? 1 : 0) - (fav('opp') ? 1 : 0));
+    }
+    s += w.mega * ((st.sides.me.canMega ? 1 : 0) - (st.sides.opp.canMega ? 1 : 0));
+    return s;
+  }
+
+  // Who moves first, over all my/their pairs (active pairs count most): +1 all mine first, -1 all theirs.
+  function speedAdv(st, twMe, twOpp, tr) {
+    const stX = { ...st, sides: { me: { ...st.sides.me, tailwind: twMe }, opp: { ...st.sides.opp, tailwind: twOpp } } };
+    const ms = Object.values(st.mons).filter((m) => m.inPlay && alive(m));
+    const act = (m) => (st.active[m.side].includes(m.key) ? 1 : 0.4);
+    let s2 = 0, n = 0;
+    for (const a of ms) if (a.side === 'me') for (const b of ms) if (b.side === 'opp') {
+      const w = act(a) * act(b);
+      const sa = speedOf(stX, a), sb = speedOf(stX, b);
+      let d = sa === sb ? 0 : sa > sb ? 1 : -1;
+      if (tr) d = -d;
+      s2 += w * d; n += w;
+    }
+    return n ? s2 / n : 0;
+  }
+
+  // ---------- matrix ----------
+  function inaccurateActors(st, myJ, oppJ) {
+    const out = [];
+    const chk = (side, j) => j.forEach((a, i) => {
+      if (!a || a.kind !== 'move') return;
+      const k = st.active[side][i]; const m = st.mons[k];
+      const mv = m.moves.find((x) => x.name === a.move);
+      if (mv && PROTECTS.includes(mv.name) && m.protectedLast) { out.push({ k, p: 1 / 3, yes: `${m.name} dupli ${mv.name} uspeva`, no: `${m.name} dupli ${mv.name} ne uspeva` }); return; }
+      if (!mv) return;
+      if (mv.category === 'Status' && SLEEP_MOVES[mv.name] === undefined && !STATUS_MOVES[mv.name] && mv.name !== 'Leech Seed') return;
+      if (mv.accuracy === true) return;
+      let acc = mv.accuracy == null ? 100 : mv.accuracy;
+      if ((mv.name === 'Hurricane' || mv.name === 'Thunder') && st.weather === 'Rain') acc = 100;
+      if (mv.name === 'Blizzard' && st.weather === 'Snow') acc = 100;
+      const foeSide = side === 'me' ? 'opp' : 'me';
+      const tk = a.target != null ? st.active[foeSide][a.target] : st.active[foeSide].find(Boolean);
+      const ev = tk && st.mons[tk] ? (st.mons[tk].boosts.evasion || 0) : 0;
+      const stg = Math.max(-6, Math.min(6, (m.boosts.accuracy || 0) - ev));
+      if (stg) acc = Math.min(100, acc * (stg > 0 ? (3 + stg) / 3 : 3 / (3 - stg)));
+      if (acc < 100) out.push({ k, p: acc / 100, yes: `${m.name} ${mv.name} pogađa`, no: `${m.name} ${mv.name} promašuje` });
+    });
+    chk('me', myJ); chk('opp', oppJ);
+    return out.slice(0, 3);
+  }
+  function branches(st, myJ, oppJ) {
+    const ia = inaccurateActors(st, myJ, oppJ);
+    const out = [];
+    const n = 1 << ia.length;
+    for (let mask = 0; mask < n; mask++) {
+      let prob = 1; const miss = new Set(); const ev = [];
+      ia.forEach((x, i) => { if (mask & (1 << i)) { miss.add(x.k); prob *= 1 - x.p; ev.push(x.no); } else { prob *= x.p; ev.push(x.yes); } });
+      if (prob >= 1e-6) out.push({ miss, p: prob, ev });
+    }
+    return out;
+  }
+  // All end-of-turn states with probabilities: accuracy branches × first D chance events (KO rolls, speed ties).
+  // E = how many secondary chance events (crit, flinch, secondary status...) to branch, most important first
+  function outcomes(st, myJ, oppJ, dmg, D, ctx, E) {
+    const out = [];
+    E = E || 0;
+    for (const b of branches(st, myJ, oppJ)) {
+      const rec = (forced, minorForced, prob) => {
+        const tape = { forced, decisions: [], minorForced, minor: [] };
+        const r = simulate(st, myJ, oppJ, dmg, b.miss, false, tape);
+        if (ctx) ctx.sims++;
+        const ds = tape.decisions;
+        if (forced.length < D && ds.length > forced.length) {
+          const p = ds[forced.length].p;
+          if (p > 1e-6) rec([...forced, true], minorForced, prob * p);
+          if (1 - p > 1e-6) rec([...forced, false], minorForced, prob * (1 - p));
+          return;
+        }
+        if (minorForced.size < E) {
+          const cand = tape.minor.filter((d) => !minorForced.has(d.id));
+          if (cand.length) {
+            cand.sort((x, y) => y.w * Math.min(y.p, 1 - y.p) - x.w * Math.min(x.p, 1 - x.p));
+            const d = cand[0];
+            rec(forced, new Map([...minorForced, [d.id, true]]), prob * d.p);
+            rec(forced, new Map([...minorForced, [d.id, false]]), prob * (1 - d.p));
+            return;
+          }
+        }
+        const minorEv = tape.minor.filter((d) => minorForced.has(d.id)).map((d) => (d.ch ? d.yes : d.no));
+        out.push({ st: r.st, p: prob, ev: [...b.ev, ...ds.slice(0, forced.length).filter((d) => d.p > 0.001 && d.p < 0.999).map((d) => (d.ch ? d.yes : d.no)), ...minorEv].filter(Boolean) });
+      };
+      rec([], new Map(), b.p);
+    }
+    return out;
+  }
+  function evalCell(st, myJ, oppJ, dmg, W, keyPieces, base, D, E) {
+    let total = 0;
+    if (E == null) E = D == null ? (W && W.sporedne != null ? W.sporedne : 2) : 0;
+    for (const o of outcomes(st, myJ, oppJ, dmg, D == null ? 2 : D, null, E)) total += o.p * (score(o.st, W, keyPieces) - base);
+    return total;
+  }
+
+  // ---------- multi-turn search ----------
+  const WIN = 5;
+  const sideAlive = (st, side) => Object.values(st.mons).some((m) => m.side === side && m.inPlay && alive(m));
+  function terminal(st) {
+    const me = sideAlive(st, 'me'), op = sideAlive(st, 'opp');
+    if (me && op) return null;
+    if (!me && !op) return 0;
+    return me ? WIN : -WIN;
+  }
+  function emptySlots(st, side) { return [0, 1].filter((i) => { const k = st.active[side][i]; return !k || !alive(st.mons[k]); }); }
+  function benchAlive(st, side) { return st.bench[side].filter((k) => alive(st.mons[k]) && !st.active[side].includes(k)); }
+  function replOptions(st, side) {
+    const slots = emptySlots(st, side), bench = benchAlive(st, side);
+    if (!slots.length || !bench.length) return [[]];
+    if (slots.length === 1 || bench.length === 1) return bench.map((b) => [[slots[0], b]]);
+    const out = [];
+    for (const a of bench) for (const b of bench) if (a !== b) out.push([[slots[0], a], [slots[1], b]]);
+    return out;
+  }
+  function applyRepl(st0, chMe, chOpp, log) {
+    const st = clone(st0);
+    const entered = [];
+    for (const [side, ch] of [['me', chMe], ['opp', chOpp]]) for (const [slot, k] of ch) {
+      const old = st.active[side][slot];
+      st.active[side][slot] = k;
+      st.bench[side] = st.bench[side].filter((x) => x !== k).concat(old ? [old] : []);
+      const m = st.mons[k]; m.boosts = {}; m.fakeOutOK = true; m.choiceLock = null; m.lastMove = null; m.lastFailed = false;
+      entered.push(m);
+      if (log) log.push(`↪ ${m.name}`);
+    }
+    entered.sort((a, b) => speedOf(st, b) - speedOf(st, a)).forEach((m) => onEntry(st, m, log));
+    return st;
+  }
+  function topK(st, side, joints, ctx, k, must) {
+    if (joints.length <= k) return joints.map((_, i) => i);
+    const w = priorWeights(st, side, joints, ctx.P, ctx.dmg);
+    const idx = joints.map((_, i) => i).sort((a, b) => w[b] - w[a]).slice(0, k);
+    for (const m of must || []) if (m >= 0 && !idx.includes(m)) idx.push(m);
+    return idx;
+  }
+  function gameValue(A, priorOpp, blend) {
+    const R = A.length, Cn = A[0].length;
+    if (R === 1 && Cn === 1) return A[0][0];
+    const ns = solveNash(A, 200);
+    let br = -Infinity;
+    if (priorOpp) for (let i = 0; i < R; i++) { let s = 0; for (let j = 0; j < Cn; j++) s += A[i][j] * priorOpp[j]; if (s > br) br = s; }
+    return priorOpp ? (1 - blend) * ns.value + blend * br : ns.value;
+  }
+  // value of the position after a turn: replacements (small simultaneous game), then the remaining depth
+  // Leaf/terminal values: score mode (relative score, ±WIN at game end) or win mode (probability of winning, 0..1).
+  const winLeaf = (st, ctx) => 1 / (1 + Math.exp(-1.6 * score(st, ctx.W, ctx.keys)));
+  const termVal = (st, t, ctx) => (ctx.win ? (t > 0 ? 1 : t < 0 ? 0 : 0.5) : t + 0.1 * (score(st, ctx.W, ctx.keys) - ctx.base));
+  // Endgame leaf (exact search): play the position out with a greedy policy for both sides (each Pokemon
+  // uses the attack that KOs, otherwise the one that does the most damage; Mega when available; no Protect)
+  // and blend the result with the static evaluation. Catches races the HP-based score misjudges
+  // (who is faster, who OHKOs whom, a field effect about to end, priority moves).
+  function greedyJoint(st, side, ctx) {
+    const o = { dmg: ctx.dmg, predictSwitch: false };
+    const foeSide = other(side);
+    return [0, 1].map((slot) => {
+      const k = st.active[side][slot]; if (!k || !alive(st.mons[k])) return null;
+      const m = st.mons[k];
+      let best = null, bestS = -1;
+      for (const a of monActions(st, side, slot, o)) {
+        if (!a || a.kind !== 'move' || PROTECTS.includes(a.move)) continue;
+        const mv = m.moves.find((x) => x.name === a.move); if (!mv || mv.category === 'Status') continue;
+        const atk = a.mega && m.megaForm ? { ...m, mega: true } : m;
+        const foes = a.target != null ? [st.active[foeSide][a.target]] : st.active[foeSide];
+        let sc = 0;
+        for (const fk of foes) {
+          const t = fk && st.mons[fk]; if (!t || !alive(t)) continue;
+          const r = ctx.dmg({ atk, def: t, move: mv, spread: a.target == null && foes.length > 1, hh: false, st, defSide: foeSide });
+          const pct = (r && r.pct) || 0;
+          sc += pct >= t.hp ? 1000 + (mv.priority || 0) * 10 + t.hp : pct;
+        }
+        if (a.mega) sc += 0.5;
+        if (sc > bestS) { bestS = sc; best = a; }
+      }
+      if (best) return best;
+      const any = monActions(st, side, slot, o).find((a) => a && a.kind === 'move');
+      return any || null;
+    });
+  }
+  function rolloutVal(st0, ctx) {
+    const key = stateKey(st0);
+    if (ctx.rollMemo && ctx.rollMemo.has(key)) return ctx.rollMemo.get(key);
+    let st = st0, v = null;
+    for (let turn = 0; turn < 7; turn++) {
+      const outs = outcomes(st, greedyJoint(st, 'me', ctx), greedyJoint(st, 'opp', ctx), ctx.dmg, 1, null, 0);
+      if (!outs.length) break;
+      let o = outs[0]; for (const x of outs) if (x.p > o.p) o = x;
+      st = o.st;
+      const t = terminal(st);
+      if (t !== null) { v = t > 0 ? 1 : t < 0 ? 0 : 0.5; break; }
+      const rm = replOptions(st, 'me'), ro = replOptions(st, 'opp');
+      if ((rm[0] && rm[0].length) || (ro[0] && ro[0].length)) st = applyRepl(st, rm[0], ro[0], null);
+    }
+    if (ctx.rollMemo) ctx.rollMemo.set(key, v);
+    return v;
+  }
+  const leafVal = (st, ctx) => {
+    if (!ctx.win) return score(st, ctx.W, ctx.keys) - ctx.base;
+    const h = winLeaf(st, ctx);
+    if (!ctx.exact || ctx.noRollout) return h;
+    const r = rolloutVal(st, ctx);
+    return r == null ? h : 0.65 * r + 0.35 * h;
+  };
+  function afterTurnValue(st, depth, ctx) {
+    const t = terminal(st);
+    if (t !== null) return termVal(st, t, ctx);
+    if (depth <= 0) { ctx.open = true; return leafVal(st, ctx); }
+    const rm = replOptions(st, 'me'), ro = replOptions(st, 'opp');
+    const R = rm.map((a) => ro.map((b) => nodeValue(applyRepl(st, a, b, null), depth, ctx)));
+    return gameValue(R, null, 0);
+  }
+  // lastMove / lastFailed / item only matter when some Pokemon can use them (Encore, Disable, Instruct / Stomping Tantrum / Trick)
+  const LM_MOVES = ['Encore', 'Disable', 'Instruct'], LF_MOVES = ['Stomping Tantrum', 'Temper Flare'], IT_MOVES = ['Trick', 'Switcheroo'];
+  const needs = (st, list) => Object.values(st.mons).some((m) => m.moves.some((x) => list.includes(x.name)));
+  const volKey = (m, f) => [m.taunt || '', m.encore ? 'e' + m.encore.move + m.encore.left : '', m.disabled ? 'd' + m.disabled.move + m.disabled.left : '', m.perish ? 'p' + m.perish : '', m.sub ? 's' + Math.round(m.sub) : '', m.seed ? 'L' + m.seed.side + m.seed.slot : '', m.trap ? 'T' + m.trap.by + m.trap.left : '', m.imprison ? 'I' : '', m.abOverride || '', f.lf && m.lastFailed ? 'F' : '', f.it ? m.item || '' : '', m.choiceLock || '', f.lm ? m.lastMove || '' : ''].join(',');
+  // Compact key of everything the search depends on (for the transposition table).
+  function stateKey(st) {
+    const r1 = (x) => Math.round(x * 10);
+    const f = { lm: needs(st, LM_MOVES), lf: needs(st, LF_MOVES), it: needs(st, IT_MOVES) };
+    const ms = Object.keys(st.mons).sort().map((k) => { const m = st.mons[k]; return `${k}:${r1(m.hp)}:${m.status || ''}${m.slpAttempts || ''}${m.yawn ? 'y' + m.yawn : ''}${m.toxN ? 't' + m.toxN : ''}${m.conf ? 'c' + (m.confN || 0) : ''}:${volKey(m, f)}:${m.itemGone ? 1 : 0}:${m.mega ? 1 : 0}:${m.protectedLast ? 1 : 0}:${m.fakeOutOK ? 1 : 0}:${Object.entries(m.boosts || {}).filter(([, v]) => v).map(([a, v]) => a + v).join(',')}`; }).join(';');
+    const sd = (x) => `${x.tailwind || 0},${x.reflect || 0},${x.ls || 0},${x.veil || 0},${x.canMega ? 1 : 0}`;
+    return `${st.active.me}|${st.active.opp}|${st.weather}${st.weatherLeft || ''}|${st.terrain}${st.terrainLeft || ''}|${st.trLeft}|${sd(st.sides.me)}|${sd(st.sides.opp)}|${ms}`;
+  }
+  function nodeValue(st, depth, ctx) {
+    ctx.nodes++;
+    const t = terminal(st);
+    if (t !== null) return termVal(st, t, ctx);
+    if (depth <= 0 || (ctx.deadline && Date.now() > ctx.deadline)) { if (depth > 0) ctx.cut = true; ctx.open = true; return leafVal(st, ctx); }
+    let mk = null, sk = null;
+    if (ctx.memo) { sk = stateKey(st); mk = (ctx.exact ? 'x' : '') + depth + '#' + sk; const hit = ctx.memo.get(mk); if (hit !== undefined) { ctx.hits = (ctx.hits || 0) + 1; if (hit.open) ctx.open = true; return hit.v; } }
+    const openBefore = ctx.open; ctx.open = false;
+    const v = ctx.exact ? nodeValueExactInner(st, depth, ctx, sk) : nodeValueInner(st, depth, ctx);
+    if (mk) ctx.memo.set(mk, { v, open: ctx.open });
+    ctx.open = ctx.open || openBefore;
+    return v;
+  }
+  function nodeValueInner(st, depth, ctx) {
+    const o = { dmg: ctx.dmg, predictSwitch: false, inner: true };
+    const mj = jointActions(st, 'me', o), oj = jointActions(st, 'opp', o);
+    const mi = topK(st, 'me', mj, ctx, ctx.K), oi = topK(st, 'opp', oj, ctx, ctx.K);
+    const A = mi.map((i) => oi.map((j) => {
+      let v = 0;
+      for (const o of outcomes(st, mj[i], oj[j], ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0)) v += o.p * afterTurnValue(o.st, depth - 1, ctx);
+      return v;
+    }));
+    const pw = priorWeights(st, 'opp', oi.map((j) => oj[j]), ctx.P, ctx.dmg);
+    return gameValue(A, pw, ctx.blend);
+  }
+  // Root: value of each (my, opp) pair from candidate lists, searching `depth` turns in total.
+  function rootCell(st, myJ, oppJ, depth, ctx) {
+    let v = 0;
+    for (const o of outcomes(st, myJ, oppJ, ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot)) v += o.p * afterTurnValue(o.st, depth - 1, ctx);
+    return v;
+  }
+  // Principal line: best reply sequence for display (my best vs opp most likely), up to depth turns.
+  function principalLine(st, myJ, oppJ, depth, ctx) {
+    const lines = [];
+    let cur = st, mJ = myJ, oJ = oppJ;
+    for (let d = 0; d < depth; d++) {
+      const r = simulate(cur, mJ, oJ, ctx.dmg, null, true);
+      lines.push({ me: describe(cur, 'me', mJ), opp: describe(cur, 'opp', oJ), log: r.log });
+      let nx = r.st;
+      if (terminal(nx) !== null || d === depth - 1) break;
+      const rm = replOptions(nx, 'me'), ro = replOptions(nx, 'opp');
+      if (rm[0].length || ro[0].length) {
+        let best = null;
+        for (const a of rm) { let worst = Infinity; for (const b of ro) { const v = nodeValue(applyRepl(nx, a, b, null), Math.max(0, depth - d - 1), { ...ctx, deadline: 0 }); if (v < worst) worst = v; } if (!best || worst > best.v) best = { a, v: worst }; }
+        let bo = null;
+        for (const b of ro) { const v = nodeValue(applyRepl(nx, best.a, b, null), Math.max(0, depth - d - 1), { ...ctx, deadline: 0 }); if (!bo || v < bo.v) bo = { b, v }; }
+        const lg = [];
+        nx = applyRepl(nx, best.a, bo.b, lg);
+        lines[lines.length - 1].log.push(...lg);
+      }
+      const o = { dmg: ctx.dmg, inner: true };
+      const mj = jointActions(nx, 'me', o), oj = jointActions(nx, 'opp', o);
+      const mi = topK(nx, 'me', mj, ctx, ctx.K), oi = topK(nx, 'opp', oj, ctx, ctx.K);
+      const A = mi.map((i) => oi.map((j) => rootCell(nx, mj[i], oj[j], Math.max(1, depth - d - 1), ctx)));
+      const ns = solveNash(A, 300);
+      mJ = mj[mi[ns.x.indexOf(Math.max(...ns.x))]];
+      const pw = priorWeights(nx, 'opp', oi.map((j) => oj[j]), ctx.P, ctx.dmg).map((p, k) => (1 - ctx.blend) * ns.y[k] + ctx.blend * p);
+      oJ = oj[oi[pw.indexOf(Math.max(...pw))]];
+      cur = nx;
+    }
+    return lines;
+  }
+  function buildMatrix(st, dmg, W, keyPieces) {
+    const mine = jointActions(st, 'me'), theirs = jointActions(st, 'opp');
+    const base = score(st, W, keyPieces);
+    const A = mine.map((mj) => theirs.map((oj) => evalCell(st, mj, oj, dmg, W, keyPieces, base)));
+    return { mine, theirs, A, base };
+  }
+
+  // Zero-sum equilibrium via regret matching (row maximizes A).
+  function solveNash(A, iters) {
+    const R = A.length, Cn = A[0] ? A[0].length : 0;
+    if (!R || !Cn) return { x: [], y: [], value: 0 };
+    const rr = new Float64Array(R), rc = new Float64Array(Cn);
+    const sx = new Float64Array(R), sy = new Float64Array(Cn);
+    const strat = (reg) => { let t = 0; for (const v of reg) t += Math.max(0, v); return Array.from(reg, (v) => (t > 0 ? Math.max(0, v) / t : 1 / reg.length)); };
+    const N = iters || 2000;
+    for (let it = 0; it < N; it++) {
+      const x = strat(rr), y = strat(rc);
+      const ur = new Float64Array(R), uc = new Float64Array(Cn);
+      for (let i = 0; i < R; i++) { const row = A[i]; let s = 0; for (let j = 0; j < Cn; j++) s += row[j] * y[j]; ur[i] = s; }
+      for (let j = 0; j < Cn; j++) { let s = 0; for (let i = 0; i < R; i++) s += A[i][j] * x[i]; uc[j] = -s; }
+      let ev = 0; for (let i = 0; i < R; i++) ev += x[i] * ur[i];
+      let evc = 0; for (let j = 0; j < Cn; j++) evc += y[j] * uc[j];
+      for (let i = 0; i < R; i++) { rr[i] += ur[i] - ev; sx[i] += x[i]; }
+      for (let j = 0; j < Cn; j++) { rc[j] += uc[j] - evc; sy[j] += y[j]; }
+    }
+    const x = Array.from(sx, (v) => v / N), y = Array.from(sy, (v) => v / N);
+    let value = 0; for (let i = 0; i < R; i++) for (let j = 0; j < Cn; j++) value += x[i] * A[i][j] * y[j];
+    return { x, y, value };
+  }
+
+  // Exact zero-sum equilibrium by linear programming (simplex, Bland's rule). Row player maximizes A.
+  function solveLP(A) {
+    const R = A.length, Cn = A[0] ? A[0].length : 0;
+    if (!R || !Cn) return { x: [], y: [], value: 0 };
+    if (R === 1 || Cn === 1) {
+      if (R === 1) { let j0 = 0; for (let j = 1; j < Cn; j++) if (A[0][j] < A[0][j0]) j0 = j; const y = new Array(Cn).fill(0); y[j0] = 1; return { x: [1], y, value: A[0][j0] }; }
+      let i0 = 0; for (let i = 1; i < R; i++) if (A[i][0] > A[i0][0]) i0 = i; const x = new Array(R).fill(0); x[i0] = 1; return { x, y: [1], value: A[i0][0] };
+    }
+    let mn = Infinity; for (const row of A) for (const v of row) if (v < mn) mn = v;
+    const shift = 1 - mn;
+    // max sum(w) s.t. B w <= 1, w >= 0  (B = A + shift > 0). Tableau: R constraint rows, Cn + R columns + rhs.
+    const W = Cn + R;
+    const T = [];
+    for (let i = 0; i < R; i++) { const r = new Float64Array(W + 1); for (let j = 0; j < Cn; j++) r[j] = A[i][j] + shift; r[Cn + i] = 1; r[W] = 1; T.push(r); }
+    const z = new Float64Array(W + 1); for (let j = 0; j < Cn; j++) z[j] = -1;
+    const basis = Array.from({ length: R }, (_, i) => Cn + i);
+    for (let it = 0; it < 500; it++) {
+      let pc = -1; for (let j = 0; j < W; j++) if (z[j] < -1e-12) { pc = j; break; } // Bland
+      if (pc < 0) break;
+      let pr = -1, best = Infinity;
+      for (let i = 0; i < R; i++) if (T[i][pc] > 1e-12) { const q = T[i][W] / T[i][pc]; if (q < best - 1e-12 || (Math.abs(q - best) <= 1e-12 && basis[i] < basis[pr])) { best = q; pr = i; } }
+      if (pr < 0) break;
+      const piv = T[pr][pc]; const row = T[pr];
+      for (let j = 0; j <= W; j++) row[j] /= piv;
+      for (let i = 0; i < R; i++) if (i !== pr) { const f = T[i][pc]; if (f) { const ri = T[i]; for (let j = 0; j <= W; j++) ri[j] -= f * row[j]; } }
+      const f = z[pc]; if (f) for (let j = 0; j <= W; j++) z[j] -= f * row[j];
+      basis[pr] = pc;
+    }
+    const w = new Array(Cn).fill(0);
+    basis.forEach((b, i) => { if (b < Cn) w[b] = T[i][W]; });
+    const sw = w.reduce((a, b) => a + b, 0) || 1;
+    const y = w.map((v) => v / sw);
+    const u = Array.from({ length: R }, (_, i) => Math.max(0, z[Cn + i]));
+    const su = u.reduce((a, b) => a + b, 0) || 1;
+    const x = u.map((v) => v / su);
+    return { x, y, value: 1 / sw - shift };
+  }
+
+  // ---------- exact (double oracle) search ----------
+  // Equilibrium of the full simultaneous game at a node without evaluating every (my, his) pair:
+  // start from a few likely options per side, solve the small game, then add any option that beats the
+  // current equilibrium (best response), until neither side can improve. Candidates for the best-response
+  // check are ordered by a cheap 1-turn estimate and the top ctx.brK (default all) are checked at full depth.
+  function exactCell(st, myJ, oppJ, depth, ctx) {
+    let v = 0;
+    for (const o of outcomes(st, myJ, oppJ, ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0)) v += o.p * afterTurnValue(o.st, depth - 1, ctx);
+    return v;
+  }
+  function doubleOracle(st, mj, oj, cellFn, ctx, init, brKarg) {
+    const cache = new Map();
+    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { v = cellFn(i, j); cache.set(k, v); } return v; };
+    let R = init.R.slice(), C = init.C.slice();
+    let sol = null;
+    const eps = ctx.win ? 1e-4 : 1e-3;
+    const brK = brKarg === 'leaf' ? (ctx.brKLeaf || 10) : brKarg || Infinity;
+    // cheap ordering for best-response candidates: 1-turn leaf value vs current support
+    const quick = new Map();
+    // at the last level the cheap estimate IS the exact cell value: reuse it and check every option
+    // ordering only: one turn + the static evaluation (no rollout), cheap
+    const q = (i, j) => { const k = i * 4096 + j; let v = quick.get(k); if (v === undefined) { v = 0; for (const o of outcomes(st, mj[i], oj[j], ctx.dmg, 1, null, 0)) { const t = terminal(o.st); v += o.p * (t !== null ? termVal(o.st, t, ctx) : ctx.win ? winLeaf(o.st, ctx) : score(o.st, ctx.W, ctx.keys) - ctx.base); } quick.set(k, v); } return v; };
+    for (let round = 0; round < 40; round++) {
+      if (ctx.deadline && Date.now() > ctx.deadline) { ctx.cut = true; break; }
+      const A = R.map((i) => C.map((j) => cell(i, j)));
+      sol = solveLP(A);
+      const suppC = C.map((j, k) => [j, sol.y[k]]).filter(([, p]) => p > 1e-6);
+      const suppR = R.map((i, k) => [i, sol.x[k]]).filter(([, p]) => p > 1e-6);
+      let added = false;
+      // my best response
+      const rowsOut = mj.map((_, i) => i).filter((i) => !R.includes(i));
+      if (rowsOut.length) {
+        const order = rowsOut.map((i) => [i, suppC.reduce((a, [j, p]) => a + p * q(i, j), 0)]).sort((a, b) => b[1] - a[1]).slice(0, brK);
+        let bi = -1, bv = sol.value + eps;
+        // values are win chances in [0, 1]: stop a candidate as soon as even winning every remaining cell can't beat bv
+        const sc = suppC.slice().sort((a, b) => b[1] - a[1]);
+        for (const [i] of order) {
+          let v = 0, rest = 1, pruned = false;
+          for (const [j, p] of sc) { v += p * cell(i, j); rest -= p; if (ctx.win && v + rest < bv) { pruned = true; break; } }
+          if (!pruned && v > bv) { bv = v; bi = i; }
+        }
+        if (bi >= 0) { R.push(bi); added = true; }
+      }
+      // his best response
+      const colsOut = oj.map((_, j) => j).filter((j) => !C.includes(j));
+      if (colsOut.length) {
+        const order = colsOut.map((j) => [j, suppR.reduce((a, [i, p]) => a + p * q(i, j), 0)]).sort((a, b) => a[1] - b[1]).slice(0, brK);
+        let bj = -1, bv = sol.value - eps;
+        const sr = suppR.slice().sort((a, b) => b[1] - a[1]);
+        for (const [j] of order) {
+          let v = 0, pruned = false;
+          for (const [i, p] of sr) { v += p * cell(i, j); if (ctx.win && v > bv) { pruned = true; break; } }
+          if (!pruned && v < bv) { bv = v; bj = j; }
+        }
+        if (bj >= 0) { C.push(bj); added = true; }
+      }
+      if (!added) break;
+    }
+    return { R, C, sol, cell };
+  }
+  function nodeValueExactInner(st, depth, ctx, sk) {
+    const o = { dmg: ctx.dmg, predictSwitch: false, inner: true };
+    const mj = jointActions(st, 'me', o), oj = jointActions(st, 'opp', o);
+    const k0 = ctx.K0 || 3;
+    // start from the equilibrium support found at the previous search depth (same position), if any
+    const prev = sk && ctx.supp ? ctx.supp.get(sk) : null;
+    const init = prev ? { R: prev.R.filter((i) => i < mj.length), C: prev.C.filter((j) => j < oj.length) } : { R: topK(st, 'me', mj, ctx, k0), C: topK(st, 'opp', oj, ctx, k0) };
+    if (!init.R.length) init.R = [0];
+    if (!init.C.length) init.C = [0];
+    const leaf = depth === 1 && (ctx.Dinner == null || ctx.Dinner === 1) && !ctx.Einner;
+    const res = doubleOracle(st, mj, oj, (i, j) => exactCell(st, mj[i], oj[j], depth, ctx), ctx, init, leaf ? 'leaf' : ctx.brK);
+    if (sk && ctx.supp && res.sol) ctx.supp.set(sk, { R: res.R.filter((_, k) => res.sol.x[k] > 1e-6), C: res.C.filter((_, k) => res.sol.y[k] > 1e-6) });
+    ctx.doNodes = (ctx.doNodes || 0) + 1; ctx.doRows = (ctx.doRows || 0) + res.R.length + res.C.length;
+    return res.sol ? res.sol.value : leafVal(st, ctx);
+  }
+  // Root of the exact search: equilibrium (double oracle) plus every listed option of mine evaluated against
+  // the equilibrium support and his most likely options (so all my options can be ranked).
+  function solveRootExact(st, mj, oj, depth, ctx, extra) {
+    const k0 = ctx.K0 || 3;
+    const init = { R: topK(st, 'me', mj, ctx, k0, extra && extra.mine), C: topK(st, 'opp', oj, ctx, k0, extra && extra.opp) };
+    let n = 0;
+    const cellFn = (i, j) => { let v = 0; for (const o of outcomes(st, mj[i], oj[j], ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot)) v += o.p * afterTurnValue(o.st, depth - 1, ctx); n++; if (ctx.onRoot) ctx.onRoot(n); return v; };
+    return doubleOracle(st, mj, oj, cellFn, ctx, init, ctx.brKRoot || 16);
+  }
+
+  // Exact endgame by iterative deepening of the double-oracle search (synchronous; the page runs it in a worker).
+  // Returns values of my options against the equilibrium support plus his most likely options.
+  function endgameExact(st, mine, theirs, baseCtx, budgetMs, onProgress, must, allRows, opts) {
+    const deadline = Date.now() + budgetMs;
+    const memo = new Map(), supp = new Map(), rollMemo = new Map();
+    let best = null, prev = null;
+    must = must || {};
+    const mm = (must.mine || []).filter((i) => i >= 0), mo = (must.opp || []).filter((j) => j >= 0);
+    for (let d = 1; d <= 14; d++) {
+      const ctx = { ...baseCtx, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner };
+      if (onProgress) { onProgress(d, 0, 1); ctx.onRoot = (n) => onProgress(d, n, 0, 'root'); }
+      const res = solveRootExact(st, mine, theirs, d, ctx, { mine: mm, opp: mo });
+      ctx.onRoot = null;
+      if (ctx.cut || !res.sol) break;
+      const eqC = res.C.filter((_, k) => res.sol.y[k] > 1e-6);
+      const eqR = res.R.filter((_, k) => res.sol.x[k] > 1e-6);
+      const cols = [...new Set([...eqC, ...topK(st, 'opp', theirs, ctx, 6, mo)])];
+      let rowsWanted;
+      if (allRows) rowsWanted = mine.map((_, i) => i);
+      else {
+        const quick = mine.map((mj, i) => [i, cols.reduce((a, j) => a + evalCell(st, mj, theirs[j], ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0), 0)]).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([i]) => i);
+        rowsWanted = [...new Set([...eqR, ...res.R, ...quick, ...mm])];
+      }
+      // most promising rows first, so a time-out still leaves the important ones
+      rowsWanted = [...new Set([...eqR, ...res.R, ...mm, ...rowsWanted])];
+      const rows = new Map();
+      for (let a = 0; a < rowsWanted.length; a++) {
+        const i = rowsWanted[a];
+        rows.set(i, cols.map((j) => res.cell(i, j)));
+        if (onProgress && (a % 2 === 1 || a === rowsWanted.length - 1)) onProgress(d, a + 1, rowsWanted.length);
+        if (ctx.cut) break;
+      }
+      if (ctx.cut) break;
+      const eqY = cols.map((j) => { const k = res.C.indexOf(j); return k >= 0 ? res.sol.y[k] : 0; });
+      const stable = prev && d >= 3 && Math.abs(res.sol.value - prev.value) < 0.005;
+      const cand = { d, rows, cols, eqY, value: res.sol.value, ctx, solved: !ctx.open || (!(opts && opts.untilFull) && !!stable), full: !ctx.open, exact: true, sims: ctx.sims };
+      if (opts && opts.maximin) {
+        // guaranteed result of a move: its worst case over EVERY reply he has this turn (best play afterwards)
+        const byEq = [...rows.entries()].map(([i, v]) => [i, v.reduce((a, w, k) => a + w * eqY[k], 0)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
+        const candRows = [...new Set([...eqR, ...byEq.slice(0, 6), ...mm])].slice(0, opts.maximinRows || 8);
+        const out = [];
+        let gBest = -Infinity;
+        for (const i of candRows) {
+          // his replies in order of how bad they look for me (cheap 1-turn estimate): the worst usually comes first,
+          // so a move that can't beat the best guarantee found so far is dropped after a few replies (alpha-beta)
+          const ord = theirs.map((oj, j) => [j, evalCell(st, mine[i], oj, ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0)]).sort((a, b) => a[1] - b[1]).map(([j]) => j);
+          const per = [];
+          let worst = Infinity, cutoff = false;
+          for (const j of ord) {
+            const v = res.cell(i, j); per.push([j, v]); if (v < worst) worst = v;
+            if (worst <= gBest) { cutoff = true; break; }
+            if (ctx.cut) break;
+          }
+          if (ctx.cut) break;
+          per.sort((a, b) => a[1] - b[1]);
+          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff });
+          if (!cutoff && worst > gBest) gBest = worst;
+          if (onProgress) onProgress(d, out.length, candRows.length, 'maximin');
+        }
+        if (ctx.cut) break;
+        cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
+      }
+      best = cand;
+      if (opts && opts.onDepth) { addLines(best, opts.linePerDepthMs || 3000); opts.onDepth(best); }
+      if (best.solved) break;
+      prev = best;
+    }
+    if (best && (!opts || opts.line !== false) && !best.line) addLines(best, (opts && opts.lineMs) || 8000);
+    return best;
+
+    function addLines(b, ms) {
+      try {
+        let bi = -1, bv = -Infinity;
+        for (const [i, v] of b.rows) { const x = v.reduce((a, w, k) => a + w * b.eqY[k], 0); if (x > bv) { bv = x; bi = i; } }
+        const bj = b.cols[b.eqY.indexOf(Math.max(...b.eqY))];
+        const lctx = { ...b.ctx, deadline: Date.now() + ms, cut: false };
+        b.line = principalLineExact(st, mine[bi], theirs[bj], b.d + 1, lctx, 8);
+        b.lineFrom = bi;
+        if (b.maximin && b.maximin.length) {
+          const m0 = b.maximin[0];
+          b.mmLine = principalLineExact(st, mine[m0.i], theirs[m0.worstJ], b.d + 1, { ...b.ctx, deadline: Date.now() + ms, cut: false }, 8);
+        }
+      } catch (e) { b.line = b.line || null; }
+    }
+  }
+  // Line of play with both sides choosing their equilibrium move every turn (exact search, no habits).
+  // Each turn: what both play, how likely (if mixed), the log, and the win chance before the turn.
+  function principalLineExact(st, myJ, oppJ, depth, ctx, maxTurns) {
+    const lines = [];
+    let cur = st, mJ = myJ, oJ = oppJ, mixMe = [], mixOpp = [], val = null;
+    for (let d = 0; d < maxTurns; d++) {
+      // follow the most likely accuracy / consecutive-Protect branch (chance events inside the turn: most likely side)
+      let bb = null; for (const b of branches(cur, mJ, oJ)) if (!bb || b.p > bb.p) bb = b;
+      const r = simulate(cur, mJ, oJ, ctx.dmg, bb ? bb.miss : null, true);
+      lines.push({ me: describe(cur, 'me', mJ), opp: describe(cur, 'opp', oJ), log: r.log, value: val, mixMe, mixOpp, chance: bb && bb.p < 0.999 ? { p: bb.p, ev: bb.ev } : null });
+      let nx = r.st;
+      if (terminal(nx) !== null) { lines.push({ end: terminal(nx) }); break; }
+      const rest = Math.max(1, depth - d - 1);
+      const rm = replOptions(nx, 'me'), ro = replOptions(nx, 'opp');
+      if ((rm[0] && rm[0].length) || (ro[0] && ro[0].length)) {
+        let bestA = null;
+        for (const a of rm) { let worst = Infinity; for (const b of ro) { const v = nodeValue(applyRepl(nx, a, b, null), rest, ctx); if (v < worst) worst = v; } if (!bestA || worst > bestA.v) bestA = { a, v: worst }; }
+        let bo = null;
+        for (const b of ro) { const v = nodeValue(applyRepl(nx, bestA.a, b, null), rest, ctx); if (!bo || v < bo.v) bo = { b, v }; }
+        const lg = [];
+        nx = applyRepl(nx, bestA.a, bo.b, lg);
+        lines[lines.length - 1].log.push(...lg);
+      }
+      if (ctx.deadline && Date.now() > ctx.deadline) { lines.push({ cut: true }); break; }
+      const o = { dmg: ctx.dmg, predictSwitch: false, inner: true };
+      const mj = jointActions(nx, 'me', o), oj = jointActions(nx, 'opp', o);
+      const res = solveRootExact(nx, mj, oj, rest, ctx, {});
+      if (!res.sol) break;
+      const pick = (idx, w) => { let k = 0; w.forEach((x, n) => { if (x > w[k]) k = n; }); return idx[k]; };
+      mJ = mj[pick(res.R, res.sol.x)]; oJ = oj[pick(res.C, res.sol.y)];
+      mixMe = res.R.map((i, k) => [describe(nx, 'me', mj[i]), res.sol.x[k]]).filter(([, p]) => p > 0.05 && p < 0.95);
+      mixOpp = res.C.map((j, k) => [describe(nx, 'opp', oj[j]), res.sol.y[k]]).filter(([, p]) => p > 0.05 && p < 0.95);
+      val = res.sol.value;
+      cur = nx;
+    }
+    return lines;
+  }
+
+  // Rank my options: vs equilibrium mix, worst case, robustness over plausible opponent options.
+  // model: opponent distribution to evaluate against (defaults to nash.y); read: explicit opponent options
+  function rankOptions(M, nash, read, model) {
+    const { A } = M;
+    const Cn = A[0].length;
+    const base = model || nash.y;
+    const weights = read && read.length ? (() => { const w = new Array(Cn).fill(0); read.forEach((j) => { w[j] = 1 / read.length; }); return w; })() : base;
+    const plausible = Array.from({ length: Cn }, (_, j) => j).filter((j) => base[j] > 0.01);
+    const colBest = plausible.map((j) => Math.max(...A.map((row) => row[j])));
+    return A.map((row, i) => {
+      let exp = 0; for (let j = 0; j < Cn; j++) exp += row[j] * weights[j];
+      let worst = Infinity, worstJ = -1; for (let j = 0; j < Cn; j++) if (row[j] < worst) { worst = row[j]; worstJ = j; }
+      const robust = plausible.length ? plausible.filter((j, k) => row[j] >= colBest[k] - 0.25).length / plausible.length : 0;
+      let expNash = 0; for (let j = 0; j < Cn; j++) expNash += row[j] * nash.y[j];
+      return { i, exp, expNash, worst, worstJ, robust, nashP: nash.x[i] };
+    });
+  }
+
+  // ---------- opponent tendency model ----------
+  const DEFAULT_P = { taunt: 1.5, encore: 1.5, sleep: 2, blend: 0.5, 'protect.ugrozen': 4, 'protect.t1': 2, prag: 50, fakeout: 3, tailwind: 3, trickroom: 3, switch: 0.4, double: 1.3, mega: 3, status: 0.5 };
+  function priorWeights(st, side, joints, P, dmg) {
+    const p = { ...DEFAULT_P, ...(P || {}) };
+    const foeSide = other(side);
+    const foes = activeMons(st, foeSide);
+    const threatCache = {};
+    const threatened = (m) => {
+      if (m.key in threatCache) return threatCache[m.key];
+      let mx = 0;
+      if (dmg) for (const f of foes) if (alive(f)) for (const mv of f.moves) {
+        if (mv.category === 'Status') continue;
+        const r = dmg({ atk: f, def: m, move: mv, spread: SPREAD_T.includes(mv.target), hh: false, st, defSide: side });
+        if (r && r.pct > mx) mx = r.pct;
+      }
+      return (threatCache[m.key] = mx >= Math.min(p.prag, m.hp));
+    };
+    const slotW = (a, i) => {
+      if (!a) return 1;
+      const m = st.mons[st.active[side][i]];
+      if (a.kind === 'switch') return p.switch;
+      const mv = m.moves.find((x) => x.name === a.move) || {};
+      let w = 1;
+      if (PROTECTS.includes(a.move)) { w *= threatened(m) ? p['protect.ugrozen'] : 1; if (st.turn === 1) w *= p['protect.t1']; }
+      else if (a.move === 'Fake Out') w *= p.fakeout;
+      else if (a.move === 'Tailwind') w *= st.sides[side].tailwind > 0 ? 0.1 : p.tailwind;
+      else if (a.move === 'Trick Room') w *= st.trLeft > 0 ? 0.1 : p.trickroom;
+      else if (SLEEP_MOVES[a.move] !== undefined || a.move === 'Yawn') { const t = a.target != null ? foes[a.target] : foes.find(alive); w *= t && !t.status ? p.sleep : 0.1; }
+      else if (a.move === 'Taunt') { const t = a.target != null ? foes[a.target] : null; w *= t && !t.taunt && t.moves.some((x) => x.category === 'Status' && !PROTECTS.includes(x.name)) ? p.taunt : 0.2; }
+      else if (a.move === 'Encore') { const t = a.target != null ? foes[a.target] : null; const lm = t && t.lastMove && t.moves.find((x) => x.name === t.lastMove); w *= t && !t.encore && lm ? (lm.category === 'Status' ? p.encore : 0.5) : 0.1; }
+      else if (mv.category === 'Status') w *= p.status;
+      else if (dmg) {
+        const tg = a.target != null ? [foes[a.target]] : foes.filter(alive);
+        let tot = 0;
+        for (const t of tg) if (alive(t)) { const r = dmg({ atk: { ...m, mega: m.mega || !!a.mega }, def: t, move: mv, spread: tg.length > 1, hh: false, st, defSide: foeSide }); tot += Math.min(r ? r.pct : 0, t.hp); }
+        w *= 0.3 + Math.min(tot, 150) / 50;
+      }
+      if (a.predict) w *= 0.3;
+      if (a.mega) w *= p.mega;
+      return w;
+    };
+    const ws = joints.map((j) => {
+      let w = slotW(j[0], 0) * slotW(j[1], 1);
+      if (j[0] && j[1] && j[0].kind === 'move' && j[1].kind === 'move' && j[0].target != null && j[0].target === j[1].target) w *= p.double;
+      return w;
+    });
+    const tot = ws.reduce((x, y) => x + y, 0) || 1;
+    return ws.map((w) => w / tot);
+  }
+
+  // Config text: "name = number" lines are weights ("navika.*" = opponent tendencies); "Species: A, B" lines are key pieces.
+  function parseConfig(text) {
+    const W = {}, keys = {}, P = {};
+    for (const raw of String(text || '').split('\n')) {
+      const line = raw.replace(/#.*$/, '').trim();
+      if (!line) continue;
+      let m;
+      if ((m = line.match(/^navika\.([A-Za-z.]+)\s*=\s*(-?[\d.]+)$/))) P[m[1]] = parseFloat(m[2]);
+      else if ((m = line.match(/^([A-Za-z]+)\s*=\s*(-?[\d.]+)$/))) W[m[1]] = parseFloat(m[2]);
+      else if ((m = line.match(/^([^:]+):\s*(.+)$/))) keys[m[1].trim().replace(/-Mega.*$/, '')] = m[2].split(',').map((x) => x.trim()).filter(Boolean);
+    }
+    return { W, keys, P };
+  }
+  const NOT_MODELED = ['Unseen Fist', 'Mold Breaker', 'Teravolt', 'Turboblaze', 'Gale Wings', 'Quick Draw', 'Commander', 'Moody', 'Harvest', 'Magic Bounce', 'Shadow Tag', 'Arena Trap', 'Opportunist', 'Costar', 'Electromorphosis', 'Wind Rider', 'Wind Power', 'Sap Sipper', 'Volt Absorb', 'Water Absorb', 'Flash Fire', 'Dry Skin', 'Motor Drive', 'Justified', 'Rattled', 'Weak Armor', 'Anger Point', 'Berserk', 'Steam Engine', 'Seed Sower', 'Sand Spit', 'Perish Body', 'Mummy', 'Wandering Spirit', 'Lingering Aroma', 'Pickpocket', 'Magician', 'Hospitality', 'Supersweet Syrup', 'Toxic Debris', 'Imposter', 'Illusion', 'Zero to Hero', 'Protean', 'Libero', 'Dancer', 'Symbiosis', 'Pastel Veil', 'Aroma Veil', 'Healer', 'Synchronize', 'Trace', 'Download', 'Intrepid Sword', 'Dauntless Shield'];
+  function unmodeled(st) {
+    const out = [];
+    for (const m of Object.values(st.mons)) {
+      for (const a of [m.ability, m.megaForm && m.megaForm.ability]) if (a && NOT_MODELED.includes(a) && !out.some((x) => x.a === a && x.name === m.name)) out.push({ a, name: m.name });
+    }
+    return out;
+  }
+  // Search breadth that fits the position: fewer Pokemon -> look at more options per side.
+  function endgameK(st) {
+    const n = (sd) => Object.values(st.mons).filter((m) => m.side === sd && m.inPlay && m.hp > 0).length;
+    const tot = n('me') + n('opp');
+    return tot <= 2 ? 12 : tot <= 3 ? 8 : tot <= 4 ? 5 : 4;
+  }
+  return { endgameExact, principalLineExact, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
+})();
+// ==SOLVER END==

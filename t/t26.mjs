@@ -1,0 +1,32 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+process.chdir('/home/claude/vgc');
+const b = await chromium.launch(); const page = await b.newPage(); const errs = [];
+page.on('pageerror', (e) => errs.push(e.message));
+await page.route('**/*', (r) => { const u = r.request().url();
+  if (u.includes('@smogon/calc')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/calc.js','utf8') });
+  if (u.includes('@pkmn/dex')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/dex.js','utf8') });
+  if (u.startsWith('http://app/')) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync('dist/index.html','utf8') });
+  return r.abort(); });
+await page.goto('http://app/#replay');
+await page.waitForFunction(() => document.getElementById('status').textContent.includes('spreman'));
+await page.fill('#r-nick', 'zileu');
+await page.setInputFiles('#r-file', '/mnt/user-data/uploads/Downloads/Gen9ChampionsVGC2026RegMCBo3-2026-11-16-zileu-seeyouatlaic.html');
+await page.waitForTimeout(400);
+for (const t of ['1', '4']) {
+  await page.selectOption('#ta-turn', t); await page.click('#ta-go');
+  await page.waitForFunction(() => document.querySelector('#ta-out table'), null, { timeout: 60000 });
+  console.log('T' + t, (await page.textContent('#ta-out details')).replace(/\s+/g, ' ').slice(0, 1200));
+}
+await page.goto('http://app/#trening'); await page.waitForTimeout(300);
+await page.click('#tr-fromreplay'); await page.waitForTimeout(800);
+await page.click('#tr-start'); await page.waitForTimeout(2000);
+console.log('trainer details:', (await page.$('#tr-puzzle details')) ? (await page.textContent('#tr-puzzle details')).replace(/\s+/g, ' ').slice(0, 400) : 'missing');
+await page.goto('http://app/#replay'); await page.waitForTimeout(500);
+await page.selectOption('#ta-turn', '4'); await page.click('#ta-go');
+await page.waitForFunction(() => document.querySelector('#ta-out table'), null, { timeout: 60000 });
+await page.evaluate(() => { document.getElementById('dg-ta').open = true; });
+console.log('dg prefill:', await page.inputValue('#dg-ta .dg-move'));
+await page.fill('#dg-ta .dg-why', 'test razlog'); await page.click('#dg-ta .dg-save'); await page.waitForTimeout(300);
+console.log('dg msg:', await page.textContent('#dg-ta .dg-msg'), await page.evaluate(() => localStorage.length));
+console.log('ERRORS:', errs.join('\n') || 'none'); await b.close();

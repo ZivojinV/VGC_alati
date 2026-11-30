@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VGC alati · Reg M-C</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a battle-prep notebook: calm, dense, exact.
+   IDEA: the in-game battle HUD meets a scouting binder: HP bars, type chips, ruled tables.
+   PICTURE: the data itself (calc cells, HP bars, win% bars); no decoration.
+   COLOUR and TYPE: off-white / deep slate night, one indigo accent, type colours only on chips; Inter + Inter Tight.
+   LAYOUT: sticky two-row header (brand + selectors, then tabs), panels on a quiet ground, tables ruled. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f3ef,#111318);--panel:light-dark(#ffffff,#1a1d24);--panel2:light-dark(#fafaf7,#20242c);--ink:light-dark(#1b1c20,#e9eaee);--muted:light-dark(#686a70,#9ba0aa);
+--line:light-dark(#e3e1da,#2c313b);--accent:light-dark(#3a4cd0,#8b9bff);--accent-ink:light-dark(#ffffff,#0f1220);--mine:light-dark(#eef0ff,#242a44);
+--ko1:light-dark(#1d8048,#3fb873);--ko1p:light-dark(#9fd8b4,#285c40);--ko2:light-dark(#d99a12,#c98a12);--ko2p:light-dark(#f4d998,#5e4b1d);--chip:light-dark(#eceae4,#2a2e37);
+--warn:light-dark(#a8480a,#f0a35a);--bad:light-dark(#b42318,#ff7b6e);--shadow:light-dark(0 1px 2px rgba(20,20,30,.05),none)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+*{min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 20px 0;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font:700 18px/1.2 "Inter Tight",Inter,sans-serif;margin:0 6px 0 0;letter-spacing:-.01em}header h1 #h-reg{color:var(--accent)}
+nav{display:flex;gap:2px;flex-basis:100%;order:10;overflow-x:auto;scrollbar-width:none;margin:0 -6px}nav::-webkit-scrollbar{display:none}
+nav a{flex:none;padding:9px 10px 10px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}nav a:hover{color:var(--ink)}
+nav a.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+#status{margin-left:auto;font-size:12px;color:var(--muted)}
+#status.err{color:var(--bad);font-weight:600}
+main{padding:18px 20px 40px;max-width:1500px;margin:0 auto}@media(max-width:600px){main{padding:12px 10px 32px}header{padding:8px 10px 0}}
+section.view{display:none}section.view.on{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.panel h2{font:600 15px/1.3 "Inter Tight",Inter,sans-serif;margin:0 0 10px}
+.row{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center}
+.grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-right:14px;border-right:1px solid var(--line)}
+.grp:last-child{border-right:0}
+.grp b{font-size:12px;color:var(--muted);font-weight:600}
+label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
+select,input[type=text],input[type=number],textarea{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-height:32px}select:hover,input:hover,textarea:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+textarea{width:100%;min-height:260px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+button{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;min-height:32px;cursor:pointer;transition:background .12s,border-color .12s}button:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--panel2)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}button.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000)}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}tbody tr:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+th{font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel);border-bottom:1.5px solid var(--line)}
+td.c{text-align:center;min-width:92px;border-left:2px solid var(--panel)}
+.dmg{font-variant-numeric:tabular-nums;font-weight:600}
+.ko{font-size:11px;opacity:.85;display:block}
+.mv{font-size:11px;display:block;opacity:.8}
+.ko1{background:var(--ko1);color:#fff}.ko1p{background:var(--ko1p)}.ko2{background:var(--ko2);color:#1d1d1b}.ko2p{background:var(--ko2p)}.chip{background:var(--chip)}.none{color:var(--muted)}
+tr.mine td{background:var(--mine)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.warn{color:var(--warn)}.bad{color:var(--bad)}
+.good{color:var(--ko1)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pz-group{margin-top:10px}.pz-gt{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}.pz-0 .pz-gt{color:var(--accent)}.pz-active{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}.pz-slot{display:inline-block;min-width:20px;text-align:center;font-size:11px;font-weight:700;padding:2px 5px;border-radius:5px;background:var(--accent);color:var(--accent-ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi-l{font-size:12px;color:var(--muted)}.kpi-v{font-size:28px;font-weight:650;line-height:1.15;font-variant-numeric:tabular-nums}.kpi-s{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 14px}
+.bar{display:inline-block;width:70px;height:7px;border-radius:4px;background:var(--line);vertical-align:middle;overflow:hidden}.bar>span{display:block;height:100%;background:var(--accent)}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted);padding:2px 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+.card h3{margin:0 0 4px;font:600 15px/1.3 "Inter Tight",Inter,sans-serif}
+.card ul{margin:4px 0 0;padding-left:18px}
+.sev3{color:var(--bad);font-weight:600}.sev2{color:var(--warn)}
+.legend span{display:inline-block;padding:1px 7px;border-radius:5px;margin-right:4px;font-size:12px}
+.scroll{overflow-x:auto}
+.stats{font-variant-numeric:tabular-nums;font-size:12px}
+select.stage.nz{border-color:var(--accent);background:var(--mine);font-weight:700}
+.tl td{font-size:13px}.tl .me{background:var(--mine)}.tl .ev{display:block;padding:1px 0}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--chip);margin-right:4px;font-weight:500}
+pre.copy{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px;max-height:320px;overflow:auto}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;border:1px solid var(--line);color:var(--muted);margin-left:4px}
+.pl-card .pl-lead{margin:6px 0;font-weight:600}.pl-card .pl-row{font-size:13px;margin:3px 0}
+.pl-f{display:flex;flex-direction:column;gap:3px;margin:6px 0}.pl-f span{font-size:12px;color:var(--muted)}.pl-f input,.pl-f textarea{width:100%}
+button.bad{color:var(--bad)}
+.tchip{display:inline-block;font-size:11px;font-weight:600;line-height:1;padding:3px 7px 3px;border-radius:5px;color:#fff;margin-right:3px;vertical-align:1px;text-shadow:0 1px 0 rgba(0,0,0,.18)}
+.hp{display:flex;align-items:center;gap:8px;margin:5px 0 2px}.hp-bar{flex:1;height:7px;border-radius:4px;background:var(--line);overflow:hidden}.hp-bar>span{display:block;height:100%;border-radius:4px}
+.hp-v{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;min-width:38px;text-align:right}
+details>summary{cursor:pointer}details.panel>summary{list-style-position:outside}
+#status{padding:3px 9px;border-radius:12px;background:var(--chip)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>VGC alati · <span id="h-reg">Reg M-C</span></h1>
+  <div class="row" style="gap:6px"><label class="small">Regulacija <select id="g-reg"></select></label><label class="small">Tim <select id="g-team"></select></label></div>
+  <nav id="nav">
+    <a href="#batch">Batch calc</a><a href="#matchup">Matchup (OTS)</a><a href="#brzina">Brzina</a>
+    <a href="#tim">Moj tim</a><a href="#tester">Tester tima</a><a href="#meta">Meta setovi</a><a href="#replay">Replay</a><a href="#partije">Partije</a><a href="#pozicija">Pozicija</a><a href="#trening">Endgame trening</a><a href="#dril">Dril</a><a href="#planovi">Planovi</a><a href="#info">Info</a>
+  </nav>
+  <div id="status">Učitavam calc engine…</div>
+</header>
+<main>
+  <div class="panel" id="conds">
+    <div class="row">
+      <div class="grp"><b>Teren</b>
+        <select id="c-weather"><option value="">Bez vremena</option><option>Sand</option><option>Sun</option><option>Rain</option><option>Snow</option></select>
+        <select id="c-terrain"><option value="">Bez terena</option><option>Psychic</option><option>Grassy</option><option>Electric</option><option>Misty</option></select>
+      </div>
+      <div class="grp"><b>Napadač</b>
+        <label><input type="checkbox" id="c-hh">Helping Hand</label>
+        <label><input type="checkbox" id="c-intim">Intimidated</label>
+        <label><input type="checkbox" id="c-burn">Burn</label>
+        <label><input type="checkbox" id="c-crit">Crit</label>
+        <label title="Last Respects / Supreme Overlord">Pali saveznici <select id="c-fainted"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+      </div>
+      <div class="grp"><b>Branilac</b>
+        <label><input type="checkbox" id="c-reflect">Reflect</label>
+        <label><input type="checkbox" id="c-ls">Light Screen</label>
+        <label><input type="checkbox" id="c-veil">Aurora Veil</label>
+        <label><input type="checkbox" id="c-fg">Friend Guard</label>
+      </div>
+      <div class="grp"><b>Ostalo</b>
+        <label><input type="checkbox" id="c-single">Spread kao single target</label>
+        <label>Protivnički spread <select id="c-assume"><option value="worst">Najgori slučaj</option><option value="popular">Turnirski spread (procena)</option></select></label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="grp"><b>Stage · moj Pokemon</b><label>Atk <select id="st-me-atk" class="stage"></select></label><label>Def <select id="st-me-def" class="stage"></select></label><label>SpA <select id="st-me-spa" class="stage"></select></label><label>SpD <select id="st-me-spd" class="stage"></select></label><label>Spe <select id="st-me-spe" class="stage"></select></label></div>
+      <div class="grp"><b>Stage · protivnik</b><label>Atk <select id="st-op-atk" class="stage"></select></label><label>Def <select id="st-op-def" class="stage"></select></label><label>SpA <select id="st-op-spa" class="stage"></select></label><label>SpD <select id="st-op-spd" class="stage"></select></label><label>Spe <select id="st-op-spe" class="stage"></select></label></div>
+      <button id="st-reset">Resetuj stage-ove</button>
+    </div>
+    <div class="legend small muted" style="margin-top:8px">
+      <span class="ko1">sigurni OHKO</span><span class="ko1p">mogući OHKO</span><span class="ko2">sigurni 2HKO</span><span class="ko2p">mogući 2HKO</span><span class="chip">manje</span>
+      Pređi mišem preko ćelije za pun opis (isti format kao Showdown calc).
+    </div>
+  </div>
+
+  <section class="view" id="v-batch">
+    <div class="panel">
+      <div class="row">
+        <div class="pills" id="b-dir">
+          <button data-v="off" class="on">Moj tim napada meta</button><button data-v="def">Meta napada moj tim</button>
+        </div>
+        <div class="pills" id="b-assume" title="Isto kao 'Protivnički spread' gore">
+          <button data-v="worst">Najgori slučaj (max bulk / max napad)</button><button data-v="popular">Turnirski spread (procena)</button>
+        </div>
+        <div class="pills" id="b-mons"></div>
+        <input type="text" id="b-filter" placeholder="Filter (npr. Kingambit)">
+        <label>Sortiraj <select id="b-sort"><option value="list">po listi</option><option value="max">po najjačem udarcu</option></select></label>
+      </div>
+    </div>
+    <div class="panel scroll" id="b-out"></div>
+  </section>
+
+  <section class="view" id="v-matchup">
+    <div class="panel">
+      <h2>Protivnički tim (Open Team Sheet / Showdown export)</h2>
+      <textarea id="m-input" placeholder="Nalepi OTS ili Showdown export protivnika. EV/SP nisu potrebni."></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary" id="m-go">Analiziraj</button><span class="small muted" id="m-msg"></span></div>
+    </div>
+    <div id="m-out"></div>
+  </section>
+
+  <section class="view" id="v-brzina">
+    <div class="panel">
+      <div class="row">
+        <label>Protivnici <select id="s-src"><option value="meta">Meta setovi</option><option value="ots">Poslednji OTS (Matchup)</option></select></label>
+        <label><input type="checkbox" id="s-twme">Tailwind moja strana</label>
+        <label><input type="checkbox" id="s-twop">Tailwind protivnik</label>
+        <label><input type="checkbox" id="s-tr">Trick Room</label>
+        <label><input type="checkbox" id="s-unb">Unburden aktivan</label>
+        <label><input type="checkbox" id="s-icy">Icy Wind na protivnika (-1)</label>
+        <span class="small muted">Vreme se uzima iz gornjeg panela. Mega forme imaju Mega brzinu.</span>
+      </div>
+      <details style="margin-top:8px"><summary class="small">Dodatni Pokemoni u listi brzine (npr. Scarf varijante koje nisu u meta setovima)</summary>
+        <p class="small muted" style="margin:4px 0">Showdown format; moveovi nisu bitni za brzinu. Uvek se prikazuju uz izabrane protivnike.</p>
+        <textarea id="s-extra" style="min-height:120px"></textarea>
+        <div class="row" style="margin-top:6px"><button id="s-extra-save">Sačuvaj</button><button id="s-extra-reset">Vrati podrazumevane</button><span class="small muted" id="s-extra-msg"></span></div>
+      </details>
+    </div>
+    <div class="panel scroll" id="s-out"></div>
+  </section>
+
+  <section class="view" id="v-tim">
+    <div class="panel">
+      <h2>Moj tim (Showdown export, SP 0–32 ili klasični EV-ovi, automatski se prepoznaje)</h2>
+      <div class="row" style="margin-bottom:8px"><label>Ime tima <input type="text" id="t-name" style="width:240px"></label><button id="t-new">Novi tim (kopija)</button><button id="t-blank">Novi prazan tim</button><button id="t-del">Obriši tim</button><span class="small muted">Svaki tim ima svoja podešavanja solvera (ključni Pokemoni) i svoje planove.</span></div>
+      <textarea id="t-input"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary" id="t-save">Sačuvaj i preračunaj</button><button id="t-copy">Kopiraj export</button><span class="small muted" id="t-msg"></span></div>
+    </div>
+    <div class="cards" id="t-out"></div>
+  </section>
+
+  <section class="view" id="v-meta">
+    <div class="panel">
+      <h2>Pokemoni u regulaciji <span id="x-regname"></span></h2>
+      <p class="small muted" style="margin:0 0 6px">Spisak dozvoljenih Pokemona za izabranu regulaciju, jedan po redu. Kad promeniš regulaciju u zaglavlju, menja se i ovaj spisak (i meta setovi). Pokemon koga calc već zna: samo ime (<code>Garchomp</code>; Mega ide uz osnovnu vrstu). Pokemon ili Mega koju calc još ne zna: ceo red <code>Ime | Osnovna vrsta | Tip1/Tip2 | HP/Atk/Def/SpA/SpD/Spe | Ability | težina kg | Mega Stone</code>, npr. <code>Raichu-Mega-Y | Raichu | Electric | 60/105/60/160/85/140 | Galvanize | 38 | Raichunite Y</code>. Prazan spisak = bez provere. Pokemon iz tima ili meta setova koji nije na spisku dobija upozorenje.</p>
+      <textarea id="x-custom" style="min-height:110px"></textarea>
+      <div class="row" style="margin-top:6px"><button class="primary" id="x-custom-save">Sačuvaj spisak</button><span class="small muted" id="x-custom-msg"></span></div>
+    </div>
+    <div class="panel">
+      <h2>Meta setovi (mete za batch calc)</h2>
+      <p class="small muted" style="margin:0 0 6px">Dodaj, briši ili menjaj setove u Showdown formatu. Nadimak razlikuje varijante, npr. <code>Kingambit Chople (Kingambit) @ Chople Berry</code>. Redovi koji počinju sa # su komentari.</p>
+      <textarea id="x-input"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary" id="x-save">Sačuvaj</button><button id="x-reset">Vrati podrazumevane</button><button id="x-copy">Kopiraj</button><span class="small muted" id="x-msg"></span></div>
+      <div class="row" style="margin-top:8px"><label class="small">Nova regulacija <input type="text" id="x-newreg" placeholder="npr. M-D" style="width:90px"></label><button id="x-addreg">Dodaj (kreće od kopije spiska i meta setova trenutne)</button></div>
+      <p class="small warn" id="x-old" style="display:none;margin:6px 0 0">Tvoja sačuvana lista se razlikuje od nove podrazumevane (npr. novi spreadovi). "Vrati podrazumevane" je učitava, ali briše tvoje izmene; ako ih imaš, prvo klikni Kopiraj.</p>
+    </div>
+    <div class="panel">
+      <div class="row"><input type="text" id="x-filter" placeholder="Filter (npr. Farigiraf, Trick Room, Scarf)"><span class="small muted">Base = osnovni statovi vrste. SP = raspodela stat pointa (iz seta ako je upisana, inače procena). Pređi mišem preko SP za statove na nivou 50.</span></div>
+    </div>
+    <div class="panel scroll" id="x-out"></div>
+  </section>
+
+  <section class="view" id="v-replay">
+    <div class="panel">
+      <h2>Replay analiza</h2>
+      <div class="row" style="margin-bottom:8px">
+        <label class="primary" style="border:1px solid var(--accent);border-radius:7px;padding:5px 11px">Učitaj replay fajl(ove) <input type="file" id="r-file" accept=".html,.htm,.log,.txt" multiple style="display:none"></label>
+        <select id="r-game" style="display:none"></select>
+        <span class="small muted">Preuzeti .html replay sa Showdowna (Download). Možeš izabrati sva 3 gamea odjednom. Ili nalepi log ispod (link replay-a + <code>.log</code>).</span>
+      </div>
+      <textarea id="r-input" placeholder="|player|p1|…"></textarea>
+      <div class="row" style="margin-top:8px">
+        <label>Tvoj Showdown nick <input type="text" id="r-nick" placeholder="nick"></label>
+        <label>ili strana <select id="r-side"><option value="">auto</option><option value="p1">p1</option><option value="p2">p2</option></select></label>
+        <button class="primary" id="r-go">Analiziraj</button>
+        <span class="small muted" id="r-msg"></span>
+      </div>
+    </div>
+    <div id="r-out"></div>
+  </section>
+
+  <section class="view" id="v-tester">
+    <div class="panel">
+      <h2>Tester tima</h2>
+      <p class="small muted" style="margin:0 0 6px">Za svakog tvog Pokemona: koje uobičajene meta napade ne preživljava, šta jedva preživljava, koga OHKO-uje i koliko je brz. "Optimizuj spread" pravi SP spread koji preživljava izabrane napade sa najmanje uloženih poena (ostatak ide u napad pa HP). Intimidate / Helping Hand iz panela uslova se primenjuju na sve napade protivnika.</p>
+      <div class="row"><button class="primary" id="tt-go">Testiraj tim</button></div>
+    </div>
+    <div id="tt-out"></div>
+  </section>
+
+  <section class="view" id="v-pozicija">
+    <div class="panel">
+      <h2>Analiza pozicije</h2>
+      <p class="small muted" style="margin:0 0 6px">Postavi bilo koju poziciju (iz replay-a pa izmeni, ili od nule): ko je na terenu i pozadi, HP, boostovi, status, Mega, itemi, teren. Računar traži najbolju igru obe strane (sve opcije, svaki turn): šansu za pobedu uz tačnu igru, tvoj najbolji potez, njegov najbolji odgovor i celu liniju do kraja. Računa dok ne reši do kraja (2v2 obično za nekoliko sekundi do minuta); posle svake dubine prikazuje trenutni rezultat, a "Zaustavi" ostavlja poslednji. Za 3v3/4v4 pusti ga dok ti je potrebno.</p>
+      <div class="row"><span class="small">Replay: <b id="pz-src"></b></span><label>Turn <select id="pz-fromturn"></select></label><button id="pz-load">Učitaj poziciju</button><button id="pz-blank">Prazna pozicija</button>
+        <button class="primary" id="pz-go">Izračunaj</button><button id="pz-stop" style="display:none">Zaustavi</button></div>
+      <p class="small" id="pz-status" style="margin:6px 0 0"></p>
+    </div>
+    <div id="pz-edit"></div>
+    <div id="pz-out"></div>
+  </section>
+
+  <section class="view" id="v-partije">
+    <div class="panel">
+      <h2>Partije</h2>
+      <p class="small muted" style="margin:0 0 6px">Svaki replay koji otvoriš u tabu Replay (kad je tvoj nick upisan) se sam sačuva ovde. Stare replay-e učitaj u Replay pa klikni "Dodaj sve učitane". Setovi = partije istog dana protiv istog protivnika.</p>
+      <div class="row"><button class="primary" id="pt-import">Dodaj sve učitane replay-e</button>
+        <label>Regulacija <select id="pt-reg"></select></label><label>Tim <select id="pt-team"></select></label>
+        <label>Period <select id="pt-days"><option value="0">sve</option><option value="7">7 dana</option><option value="30">30 dana</option><option value="90">90 dana</option></select></label>
+        <input type="text" id="pt-q" placeholder="Protivnik ili Pokemon"><span class="small muted" id="pt-msg"></span></div>
+    </div>
+    <div id="pt-out"></div>
+  </section>
+
+  <section class="view" id="v-planovi">
+    <div class="panel noprint">
+      <h2>Planovi za matchupe</h2>
+      <p class="small muted" style="margin:0 0 6px">Jedan plan po timu/arhetipu: lead, pozadi, šta možda, šta nikad, plan igre, na šta paziti, bitni calcovi. Kad u Matchup (OTS) nalepiš tim, aplikacija predloži odgovarajući plan. "Štampaj" preuzima stranicu za štampu (otvori je i odštampaj); označi planove "za štampu" da odštampaš samo njih.</p>
+      <div class="row"><button class="primary" id="p-new">Novi plan</button><input type="text" id="p-filter" placeholder="Filter (npr. Trick Room, Staraptor)"><button id="p-print">Štampaj</button><button id="p-copy">Kopiraj tekst</button><span class="small muted" id="p-msg"></span></div>
+    </div>
+    <div id="p-out"></div>
+    <div class="panel noprint">
+      <h2>Šablon za beleške u meču</h2>
+      <p class="small muted" style="margin:0 0 6px">Pravila Play! Pokémon: list mora biti prazan na početku meča; unapred pripremljen šablon sme da ima samo linije i proste oblike (bez reči i simbola), i organizator može da ga ne dozvoli. Zato na papiru nema teksta. Pitaj na check-inu da li je dozvoljen; ako nije, nacrtaj istu mrežu rukom na praznom listu (1 minut). Jedan list = jedan Bo3.</p>
+      <div class="grid2">
+        <div id="ns-prev"></div>
+        <div class="small">
+          <b>Kako se popunjava</b>
+          <ul style="margin:4px 0 8px;padding-left:18px">
+            <li><b>Gore levo:</b> ime protivnika. <b>Tri kružića</b> iznad kolona partija: popuni kad dobiješ partiju.</li>
+            <li><b>Šest redova</b> = njegovih 6 Pokemona redom sa team sheeta. Prva linija: ime; druga: item/ability/moveovi koje vidiš. <b>Romb</b> pored imena: popuni kad taj Pokemon mega-evoluira.</li>
+            <li><b>Kockica u koloni brzine</b>, gornja polovina: tvoji Pokemoni koje on prestiže; donja polovina: tvoji koji prestižu njega (npr. "Exca", "Mence"). Piši samo ono što si video (isti prioritet, bez Trick Rooma), uz "TW" ako je bio Tailwind.</li>
+            <li><b>Tri kolone partija:</b> kvadratić = leadovao ga je, kružić = doneo ga je. Za tvoje izbore ne treba ništa: znaš ih.</li>
+            <li><b>Šteta, leva polovina</b> (pun kružić): šta je on uradio tebi, npr. "RSlide → TTar 38". <b>Desna polovina</b> (prazan kružić): šta si ti uradio njemu, npr. "HHP 62". Dovoljni su okrugli procenti.</li>
+            <li><b>Tri okvira dole</b> (jedan po partiji): ključni turn ili njegova navika (npr. "T1 Protect + switch", "duplira Indeedee"). <b>Dva reda kockica</b> desno: brojač turnova za Trick Room / Tailwind / teren / vreme; u prvu kockicu upiši šta je (npr. "TR"), pa štikliraj svaki turn.</li>
+            <li><b>Između rundi</b> (1–2 min): brojeve prepiši u aplikaciju (Replay / Pozicija), a zaključak zapamti (npr. "njegov Kingambit je bulky").</li>
+          </ul>
+          <div class="row"><label>Listova <input type="number" id="ns-copies" value="6" min="1" max="20" style="width:64px"></label><button class="primary" id="ns-print">Preuzmi za štampu</button><span class="small muted" id="ns-msg"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-trening">
+    <div class="panel">
+      <h2>Endgame trening</h2>
+      <p class="small muted" style="margin:0 0 6px">Aplikacija iz replay-a izvuče pozicije sa malo Pokemona. Ti izabereš potez, solver otkrije najbolji i gde je tvoj izbor. Učitaj svoje replay-e (i replay-e jakih igrača) kao .html fajlove ili ih prevuci ovde.</p>
+      <div class="row">
+        <label class="primary" style="border:1px solid var(--accent);border-radius:7px;padding:5px 11px">Učitaj replay-e <input type="file" id="tr-file" accept=".html,.htm,.log,.txt" multiple style="display:none"></label>
+        <button id="tr-fromreplay">Uzmi iz Replay taba</button><button id="tr-clear">Očisti</button>
+        <label>Pozicije <select id="tr-size"><option value="2">2v2 i manje</option><option value="3">3v3 i manje</option></select></label>
+        <label>Igraš za <select id="tr-side"><option value="mine">svoju stranu (nick iz Replay taba)</option><option value="both">obe strane</option></select></label>
+        <label>Dubina <select id="tr-depth"><option value="end" selected>do kraja partije</option><option value="2">2 turna</option><option value="3">3 turna</option><option value="4">4 turna</option></select></label>
+        <label title="Za vežbu 'šta ako': računa kao da Choice Pokemon nije zaključan u poslednji move"><input type="checkbox" id="tr-nolock">Ignoriši Choice lock</label>
+        <button class="primary" id="tr-start" disabled>Kreni</button>
+        <span class="small muted" id="tr-count">Nema učitanih replay-a.</span>
+      </div>
+    </div>
+    <div class="panel" id="tr-puzzle"></div>
+    <div class="panel"><div class="row"><h2 style="margin:0">Tvoja statistika</h2><button id="tr-reset">Resetuj</button></div><div id="tr-stats" style="margin-top:6px"></div></div>
+  </section>
+
+  <section class="view" id="v-dril">
+    <div class="panel">
+      <h2>Dril</h2>
+      <p class="small muted" style="margin:0 0 6px">Kratka pitanja oko tvog tima (tvoji tačni spreadovi) i meta setova (pretpostavljen spread, piše u pitanju). Cilj: da speed tierove i bitne calcove znaš bez računara. Brzina u Champions-u: 0 SP = base + 20, 32 SP = base + 52, +nature ×1.1, −nature ×0.9 (nadole). Promašeni Pokemoni dolaze češće.</p>
+      <div class="row">
+        <div class="pills" id="dr-mode"><button data-v="speed">Brzina</button><button data-v="dmg">Šteta</button><button data-v="hp">HP i chip</button><button data-v="tp">Team preview</button><button data-v="plan">Planovi napamet</button></div>
+        <span id="dr-opts-speed" class="row" style="gap:10px"><label><input type="checkbox" id="dr-k-base">base Speed</label><label><input type="checkbox" id="dr-k-stat">stat iz base + SP</label><label><input type="checkbox" id="dr-k-race">ko je prvi (Tailwind, TR, Scarf, Icy Wind…)</label></span>
+        <span id="dr-opts-dmg" class="row" style="gap:10px"><label><input type="checkbox" id="dr-k-ko">da li pada</label><label><input type="checkbox" id="dr-k-est">procena %</label>
+          <label>Ko napada <select id="dr-dir"><option value="both">obe strane</option><option value="mine">ja napadam</option><option value="theirs">on napada</option></select></label></span>
+        <span id="dr-opts-hp" class="row" style="gap:10px"><label><input type="checkbox" id="dr-k-cm">tvoj HP: preživi li sand/burn/poison</label><label><input type="checkbox" id="dr-k-co">njegov % u sandu</label><label><input type="checkbox" id="dr-k-pc">HP ↔ %</label></span>
+        <label title="prikazuje tvoje max HP, tvoj spread i BP/STAB u pitanju"><input type="checkbox" id="dr-k-hints">pomoćni točkići</label>
+        <button id="dr-reset" class="ghost">Resetuj statistiku</button>
+      </div>
+    </div>
+    <div class="panel" id="dr-q"></div>
+    <div class="panel"><h2>Statistika</h2><div id="dr-stats"></div></div>
+  </section>
+
+  <section class="view" id="v-info">
+    <div class="panel small">
+      <h2>Kako radi</h2>
+      <ul>
+        <li><b>Engine:</b> <span id="i-ver">…</span>. Formula štete je Showdown-ov <code>@smogon/calc</code>; podaci o Pokemonima (uključujući nove Champions Mege) dolaze iz <code>@pkmn/dex</code>.</li>
+        <li><b>Stat Points:</b> nivo 50, IV 31, svaki SP = +1 stat (HP = base + 75 + SP, ostalo = (base + 20 + SP) × nature). Klasični EV-ovi se automatski pretvaraju (4 EV za prvi SP, 8 za svaki sledeći).</li>
+        <li><b>Najgori slučaj</b> (podrazumevano): kad protivnik napada ima 32 Atk i 32 SpA; kad ti napadaš ima 32 HP i 32 u odbrambenom statu koji tvoj napad gađa. Nature je iz seta/OTS-a. <b>Popularan set</b> koristi SP iz meta seta, ili standardni spread ako ga nema.</li>
+        <li><b>Mega:</b> ako je item Mega Stone, računa se Mega forma sa njenom abilityjem (npr. Salamence-Mega = Aerilate). Knock Off nema bonus na Mega Stone.</li>
+        <li><b>Stage-ovi</b> (−6 do +6), kao u Showdown calc-u: svaki Pokemon ima svoje Atk/Def/SpA/SpD/Spe, posebno za tvoju stranu i za protivnika. Važe bez obzira ko napada (npr. tvoj Sneasler −1 Def/SpD posle Close Combata, protivnički Kingambit +1 Atk posle Defianta). Spe se koristi u tabu Brzina. Crit ignoriše tvoje negativne napadačke i protivničke pozitivne odbrambene stage-ove, kao u igri. Ako je uključen i Intimidated, njegov −1 se dodaje na izabrani stage.</li>
+        <li><b>Intimidated</b> uračunava Defiant (+1 neto), Competitive, Clear Body i slične, i Clear Amulet.</li>
+        <li><b>Približno:</b> nove Champions ability Dragonize (Normal → Dragon, ×1.2) i Mega Sol (napadi kao u Sun). Ostale nepoznate ability su označene upozorenjem i nisu uračunate.</li>
+        <li><b>Champions promene snage moveova:</b> unose se u tabelu ispod kad ih potvrdimo.</li>
+      </ul>
+      <h2>Šta solver simulira (v4.2)</h2>
+      <ul>
+        <li><b>Redosled:</b> priority, brzina, Tailwind, Trick Room (+ Room Service), speed tie, After You, Quash, Ally Switch.</li>
+        <li><b>Zaštita:</b> Protect (dupli 1/3, ne uspeva kad igraš poslednji), Wide Guard, Quick Guard, Spiky Shield, King's Shield, Baneful Bunker, Burning Bulwark, Silk Trap, Obstruct, Substitute, Psychic Terrain, Armor Tail.</li>
+        <li><b>Šanse:</b> rollovi za KO, promašaji, crit (kad menja KO), flinch, sekundarni statusi i statovi, san (1–3 turna), confusion, full para, freeze.</li>
+        <li><b>Efekti:</b> Taunt, Encore, Disable, Cursed Body, Imprison, Trick/Switcheroo (Choice lock), Perish Song, Leech Seed, Infestation i ostale zamke, Roar/Whirlwind/Dragon Tail, U-turn/Volt Switch/Flip Turn/Parting Shot/Teleport (ulazi najzdraviji sa klupe), Haze, Clear Smog, Skill Swap, Instruct, Regenerator, Stomping Tantrum posle promašaja, Toxic, Yawn, Fake Out, Sucker Punch.</li>
+        <li><b>Ocena pozicije:</b> kontrola brzine se računa po turnu: koliko Tailwind/TR menja ko udara prvi u parovima na terenu i na klupi.</li>
+      </ul>
+      <h2>Provera tačnosti</h2>
+      <p>Uporedi jedan calc sa <a href="https://calc.pokemonshowdown.com/" target="_blank" rel="noopener">calc.pokemonshowdown.com</a> (Champions mod) i sa statovima u igri (tab Moj tim). Ako se razlikuje, javi mi koji calc.</p>
+      <h2>Champions BP izmene (aktivne)</h2>
+      <div id="i-bp"></div>
+      <h2>Upozorenja</h2>
+      <div id="i-warn" class="muted">Nema.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+/*LOGIC*/
+/*REPLAY*/
+/*SOLVER*/
+</script>
+<script type="module">
+const DEFAULT_TEAM = /*TEAM*/;
+const DEFAULT_META = /*META*/;
+const WORKER_SRC = /*WORKERSRC*/;
+/*CALCCORE*/
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const TYPE_COLORS = { Normal: '#9a9a78', Fire: '#e0702c', Water: '#4a7fe0', Electric: '#d4a514', Grass: '#5aa53b', Ice: '#5bbcbc', Fighting: '#b8322a', Poison: '#94409a', Ground: '#c49a45', Flying: '#8b7ad8', Psychic: '#e5537e', Bug: '#8fa01f', Rock: '#a8913a', Ghost: '#6a5294', Dragon: '#5f3fe0', Dark: '#5b4a3f', Steel: '#8a8aa3', Fairy: '#d672a3', Stellar: '#3f7fa8' };
+const typeChips = (types) => (types || []).map((t) => `<span class="tchip" style="background:${TYPE_COLORS[t] || '#777'}">${esc(t)}</span>`).join('');
+const hpColor = (p) => (p > 50 ? 'var(--ko1)' : p > 20 ? 'var(--ko2)' : 'var(--bad)');
+const hpBar = (p) => { const v = Math.max(0, Math.min(100, Math.round(p))); return `<div class="hp"><div class="hp-bar"><span style="width:${v}%;background:${hpColor(v)}"></span></div><span class="hp-v">${v}%</span></div>`; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('vgc-tools-v1-' + k); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('vgc-tools-v1-' + k, v); } catch {} },
+};
+
+let C = null, Dex = null, GEN = null, ready = false;
+// ---------- Regulations & teams ----------
+const REG = { list: (() => { try { return JSON.parse(store.get('regs', '["M-C","M-D"]')); } catch { return ['M-C', 'M-D']; } })(), cur: store.get('reg', 'M-C') };
+if (!REG.list.includes(REG.cur)) REG.list.push(REG.cur);
+// regulation-scoped storage; M-C falls back to the keys used before regulations existed
+function regGet(k, def) { const v = store.get(k + '@' + REG.cur, null); if (v != null) return v; if (REG.cur === 'M-C') return store.get(k, def); return def; }
+function regSet(k, v) { store.set(k + '@' + REG.cur, v); }
+const TEAMS = { list: [], cur: '' };
+function teamsLoad() {
+  try { TEAMS.list = JSON.parse(store.get('teams', 'null')) || []; } catch { TEAMS.list = []; }
+  if (!TEAMS.list.length) TEAMS.list = [{ id: 't1', name: 'Sand (Reg M-C)', reg: 'M-C', text: store.get('team', DEFAULT_TEAM) }];
+  TEAMS.cur = store.get('team-cur', TEAMS.list[0].id);
+  if (!TEAMS.list.some((t) => t.id === TEAMS.cur)) TEAMS.cur = TEAMS.list[0].id;
+}
+const curTeam = () => TEAMS.list.find((t) => t.id === TEAMS.cur) || TEAMS.list[0];
+function teamsSave() { store.set('teams', JSON.stringify(TEAMS.list)); store.set('team-cur', TEAMS.cur); store.set('team', curTeam().text); }
+// team-scoped storage (solver settings); the first team falls back to the old global key
+function teamGet(k, def) { const v = store.get(k + '#' + TEAMS.cur, null); if (v != null) return v; return TEAMS.cur === (TEAMS.list[0] || {}).id ? store.get(k, def) : def; }
+function teamSet(k, v) { store.set(k + '#' + TEAMS.cur, v); }
+// ---------- Custom species (new Pokemon / Megas the library does not know yet) ----------
+let CUSTOM = { byName: {}, byStone: {}, roster: new Set() };
+const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+function parseCustom(text) {
+  const out = { byName: {}, byStone: {}, roster: new Set(), errors: [] };
+  for (const raw of (text || '').split('\n')) {
+    const line = raw.trim(); if (!line || line.startsWith('#')) continue;
+    if (!line.includes('|')) { out.roster.add(L.toID(line)); continue; }
+    const f = line.split('|').map((x) => x.trim());
+    const [name, base, types, stats, ability, weight, stone] = f;
+    const st = (stats || '').split('/').map((x) => +x);
+    if (!name || st.length !== 6 || st.some((x) => !(x > 0))) { out.errors.push(line); continue; }
+    const sp = { exists: true, custom: true, name, baseSpecies: base && base !== '-' ? base : name, forme: stone ? 'Mega' : '', isMega: !!stone,
+      types: (types || 'Normal').split('/').map((x) => x.trim()).filter(Boolean), baseStats: Object.fromEntries(STAT_KEYS.map((k, i) => [k, st[i]])),
+      abilities: { 0: ability || '' }, weightkg: +weight || 50, stone: stone || '' };
+    out.byName[L.toID(name)] = sp;
+    out.roster.add(L.toID(name)); out.roster.add(L.toID(sp.baseSpecies));
+    if (stone) out.byStone[L.toID(stone)] = sp;
+  }
+  return out;
+}
+function inRoster(sp) {
+  if (!CUSTOM.roster || !CUSTOM.roster.size || !sp) return true;
+  return [sp.name, sp.baseSpecies, String(sp.name || '').replace(/-Mega.*$/, '')].some((n) => n && CUSTOM.roster.has(L.toID(n)));
+}
+function getSpecies(name) {
+  const c = CUSTOM.byName[L.toID(name || '')];
+  if (c) return c;
+  return Dex.species.get(name);
+}
+function loadCustom() { CUSTOM = parseCustom($('x-custom').value); return CUSTOM; }
+let team = [], meta = [], opp = [];
+const globalWarn = new Set();
+
+// ---------- Library loading ----------
+async function tryImport(urls) {
+  let last;
+  for (const u of urls) { try { return [await import(u), u]; } catch (e) { last = e; } }
+  throw last;
+}
+async function loadLibs() {
+  const [cm, cu] = await tryImport(['https://cdn.jsdelivr.net/npm/@smogon/calc@0.11.0/+esm', 'https://cdn.jsdelivr.net/npm/@smogon/calc/+esm']);
+  C = cm.calculate ? cm : (cm.default && cm.default.calculate ? cm.default : cm);
+  const [dm, du] = await tryImport(['https://cdn.jsdelivr.net/npm/@pkmn/dex@latest/+esm', 'https://cdn.jsdelivr.net/npm/@pkmn/dex/+esm']);
+  Dex = dm.Dex || (dm.default && (dm.default.Dex || dm.default));
+  if (!C || !C.calculate || !C.Generations) throw new Error('calc modul nema očekivane exporte');
+  if (!Dex || !Dex.species) throw new Error('dex modul nema očekivane exporte');
+  GEN = C.Generations.get(9);
+  const probe = Dex.species.get('Floette-Mega');
+  if (!probe || !probe.exists) globalWarn.add('@pkmn/dex ne zna Floette-Mega: podaci za nove Champions Mege možda fale.');
+  $('i-ver').textContent = `${cu.split('/npm/')[1].replace('/+esm', '')} + ${du.split('/npm/')[1].replace('/+esm', '')}`;
+}
+
+// ---------- Set resolution ----------
+const isMegaSpecies = (s) => /^Mega/.test(s.forme || '') || !!s.isMega;
+function megaFromStone(sp, itemName) {
+  if (!itemName) return null;
+  const cs = CUSTOM.byStone[L.toID(itemName)];
+  if (cs && (L.toID(cs.baseSpecies) === L.toID(sp.name) || L.toID(cs.baseSpecies) === L.toID(sp.baseSpecies))) return cs;
+  const it = Dex.items.get(itemName);
+  if (!it || !it.exists) return null;
+  let target = null;
+  const ms = it.megaStone;
+  if (typeof ms === 'string') target = ms;
+  else if (ms && typeof ms === 'object') target = ms[sp.name] || ms[sp.baseSpecies] || null;
+  if (target && it.megaEvolves && it.megaEvolves !== sp.name && it.megaEvolves !== sp.baseSpecies) target = null;
+  const m = target && Dex.species.get(target);
+  return m && m.exists ? m : null;
+}
+function resolveSet(set, opts = {}) {
+  const info = { set, label: set.nickname || set.species, warnings: [], moves: [], moveTypes: {}, spreadMoves: [], cats: {}, ok: true };
+  let sp = getSpecies(set.species);
+  if (!sp || !sp.exists) { info.ok = false; info.warnings.push(`Nepoznat Pokemon: ${set.species} (ako je nov, dodaj ga sa statovima u Meta setovi → Pokemoni u regulaciji)`); return info; }
+  if (opts.noMega && isMegaSpecies(sp)) { const b = getSpecies(sp.baseSpecies); if (b && b.exists) sp = b; }
+  if (!isMegaSpecies(sp) && !opts.noMega) {
+    const m = megaFromStone(sp, set.item);
+    if (m) sp = m;
+    else if (set.item && /ite( [XYZ])?$/.test(set.item) && !['Eviolite'].includes(set.item)) info.warnings.push(`Mega iz ${set.item} nije poznata calc-u: Mega Evolucija se ne računa. Dodaj je u Meta setovi → Pokemoni u regulaciji (red sa statovima i Mega Stone).`);
+  }
+  info.species = sp;
+  info.label = set.nickname || sp.name;
+  info.mega = isMegaSpecies(sp);
+  info.baseAbility = set.ability || '';
+  info.ability = info.mega ? sp.abilities[0] : (set.ability || sp.abilities[0]);
+  info.item = set.item || '';
+  info.nature = set.nature || 'Hardy';
+  if (!set.nature) info.warnings.push('Nature nije naveden (računa se neutralno)');
+  if (sp.custom) info.warnings.push(`Statovi iz spiska regulacije ${REG.cur} (calc ovu vrstu još ne zna)`);
+  if (!inRoster(sp)) info.warnings.push(`Nije na spisku Pokemona za regulaciju ${REG.cur}`);
+  if (info.ability && !GEN.abilities.get(L.toID(info.ability)) && !['Dragonize', 'Mega Sol'].includes(info.ability)) info.warnings.push(`Ability ${info.ability} nije modelovana u calc-u`);
+  if (['Dragonize', 'Mega Sol'].includes(info.ability)) info.warnings.push(`${info.ability} je približno modelovana`);
+  for (const mv of set.moves) {
+    const d = Dex.moves.get(mv);
+    if (!d || !d.exists) { info.warnings.push(`Nepoznat move: ${mv}`); continue; }
+    info.moves.push(d.name);
+    info.moveTypes[d.name] = d.type;
+    if (d.category !== 'Status') info.cats.attacks = (info.cats.attacks || 0) + 1;
+    if (d.category === 'Physical') { info.cats.physical = true; if (d.name !== 'Fake Out') info.cats.physNonFO = true; }
+    if (d.category === 'Special') info.cats.special = true;
+    if (d.category !== 'Status' && SPREAD_TARGETS.includes(d.target)) info.spreadMoves.push(d.name);
+  }
+  if (info.cats.physical && !info.cats.physNonFO) info.cats.physOnlyFakeOut = true;
+  info.species_name = sp.name;
+  return info;
+}
+const flagShape = (i) => ({ species: i.label, ability: i.ability, baseAbility: i.baseAbility, item: i.item, moves: i.moves, moveTypes: i.moveTypes, spreadMoves: i.spreadMoves, isMega: i.mega });
+
+// ---------- Calc wrappers ----------
+function readConds() {
+  const v = (id) => $(id).value, c = (id) => $(id).checked;
+  return {
+    weather: v('c-weather'), terrain: v('c-terrain'), hh: c('c-hh'), intim: c('c-intim'), burn: c('c-burn'), crit: c('c-crit'),
+    stages: Object.fromEntries(['me', 'op'].map((sd) => [sd, Object.fromEntries(['atk', 'def', 'spa', 'spd', 'spe'].map((k) => [k, +v(`st-${sd}-${k}`)]))])),
+    fainted: +v('c-fainted'),
+    reflect: c('c-reflect'), ls: c('c-ls'), veil: c('c-veil'), fg: c('c-fg'), single: c('c-single'), assume: v('c-assume'),
+  };
+}
+const INTIM_IMMUNE = ['Clear Body', 'White Smoke', 'Full Metal Body', 'Hyper Cutter', 'Inner Focus', 'Oblivious', 'Own Tempo', 'Scrappy', 'Mirror Armor'];
+function attackerBoosts(info, cond, side) {
+  const b = { atk: cond.stages[side].atk, spa: cond.stages[side].spa };
+  if (cond.intim) {
+    const ab = info.ability;
+    if (ab === 'Guard Dog') b.atk += 1;
+    else if (ab === 'Contrary') b.atk += 1;
+    else if (!INTIM_IMMUNE.includes(ab) && info.item !== 'Clear Amulet') {
+      b.atk -= 1;
+      if (ab === 'Defiant') b.atk += 2;
+      if (ab === 'Competitive') b.spa += 2;
+    }
+  }
+  b.atk = Math.max(-6, Math.min(6, b.atk)); b.spa = Math.max(-6, Math.min(6, b.spa));
+  return b;
+}
+// side: which of the two is the opponent ('atk'|'def'|null) so assumptions apply to it
+function calcOne(atkInfo, atkSet, defInfo, defSet, moveName, cond, oppSide) {
+  const d = Dex.moves.get(moveName);
+  if (!d || !d.exists || d.category === 'Status') return null;
+  let aSp = atkSet.sp || L.assumeSp(atkSet, 'popular', atkInfo.cats);
+  let dSp = defSet.sp || L.assumeSp(defSet, 'popular', defInfo.cats);
+  if (oppSide === 'atk') aSp = cond.assume === 'worst' ? L.assumeSp(atkSet, 'worst-off') : L.assumeSp(atkSet, 'popular', atkInfo.cats);
+  if (oppSide === 'def') dSp = cond.assume === 'worst' ? L.assumeSp(defSet, d.category === 'Physical' ? 'worst-def-phys' : 'worst-def-spec') : L.assumeSp(defSet, 'popular', defInfo.cats);
+  const aSide = oppSide === 'atk' ? 'op' : 'me', dSide = oppSide === 'atk' ? 'me' : 'op';
+  return calcWith({ atkInfo, aSp, aBoosts: attackerBoosts(atkInfo, cond, aSide), aStatus: cond.burn ? 'brn' : '', defInfo, dSp, dBoosts: { def: cond.stages[dSide].def, spd: cond.stages[dSide].spd }, moveName, cond });
+}
+function cell(res, showMove) {
+  if (!res) return '<td class="c none">–</td>';
+  if (res.error) return `<td class="c bad" title="${esc(res.error)}">greška${showMove ? `<span class="mv">${esc(res.move)}</span>` : ''}</td>`;
+  const cls = L.koClass(res.minPct, res.maxPct);
+  const pct = res.maxPct === 0 ? '0%' : `${res.minPct.toFixed(1)}–${res.maxPct.toFixed(1)}%`;
+  const ko = res.ko ? res.ko.replace(/^(guaranteed|possible)\s*/i, (m) => (/guar/i.test(m) ? 'sig. ' : '')) : '';
+  return `<td class="c ${cls}" title="${esc(res.desc || '')}">${showMove ? `<span class="mv">${esc(res.move)}</span>` : ''}<span class="dmg">${pct}</span>${ko ? `<span class="ko">${esc(ko)}</span>` : ''}</td>`;
+}
+const nameCell = (i, note) => `<td><b>${esc(i.label)}</b>${i.mega ? '<span class="tag">Mega</span>' : ''}<div class="small muted">${esc(i.item || '')}${i.ability ? ' · ' + esc(i.ability) : ''}${i.nature ? ' · ' + esc(i.nature) : ''}</div>${note ? `<div class="small muted">${esc(note)}</div>` : ''}</td>`;
+const spTxt = (sp) => { const n = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' }; return Object.entries(sp).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${n[k]}`).join(' / '); };
+// which spread the opponent is assumed to have in this table
+function spreadNote(t, cond, oppDefends) {
+  if (t.set.sp && L.spTotal(t.set.sp) > 0 && cond.assume !== 'worst') return 'SP: ' + spTxt(t.set.sp) + ' (iz seta)';
+  if (cond.assume === 'worst') return oppDefends ? 'najgori: 32 HP + 32 Def/SpD (prema napadu)' : 'najgori: 32 Atk + 32 SpA';
+  { const w = TB.why.get(tbKey(t.set)); return 'SP: ' + spTxt(L.assumeSp(t.set, 'popular', t.cats)) + (w ? ' (turnirska procena: ' + w + ')' : ' (procena)'); }
+}
+const damaging = (i) => i.moves.filter((m) => Dex.moves.get(m).category !== 'Status');
+
+// ---------- Batch ----------
+let bDir = 'off', bMon = 0;
+function renderBatch() {
+  if (!ready) return;
+  const cond = readConds();
+  const okTeam = team.filter((i) => i.ok);
+  $('b-mons').innerHTML = okTeam.map((i, k) => `<button data-k="${k}" class="${k === bMon ? 'on' : ''}">${esc(i.label)}</button>`).join('');
+  if (!okTeam.length) { $('b-out').innerHTML = '<p class="muted">Nema tima. Unesi ga u tabu Moj tim.</p>'; return; }
+  if (bMon >= okTeam.length) bMon = 0;
+  const me = okTeam[bMon];
+  $('b-assume').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === cond.assume));
+  const f = $('b-filter').value.trim().toLowerCase();
+  const targets = meta.filter((i) => i.ok && (!f || i.label.toLowerCase().includes(f) || i.species.name.toLowerCase().includes(f) || i.moves.some((m) => m.toLowerCase().includes(f))));
+  let rows;
+  if (bDir === 'off') {
+    const mv = damaging(me);
+    rows = targets.map((t) => { const rs = mv.map((m) => calcOne(me, me.set, t, t.set, m, cond, 'def')); return { t, rs, best: Math.max(0, ...rs.map((r) => (r && r.maxPct) || 0)) }; });
+    if ($('b-sort').value === 'max') rows.sort((a, b) => b.best - a.best);
+    $('b-out').innerHTML = `<table><thead><tr><th>Meta ↓ / ${esc(me.label)} napada →</th>${mv.map((m) => `<th class="c">${esc(m)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${nameCell(r.t, spreadNote(r.t, cond, true))}${r.rs.map((x) => cell(x)).join('')}</tr>`).join('')}</tbody></table>`;
+  } else {
+    rows = targets.map((t) => { const rs = damaging(t).map((m) => calcOne(t, t.set, me, me.set, m, cond, 'atk')); return { t, rs, best: Math.max(0, ...rs.map((r) => (r && r.maxPct) || 0)) }; });
+    if ($('b-sort').value === 'max') rows.sort((a, b) => b.best - a.best);
+    const w = Math.max(1, ...rows.map((r) => r.rs.length));
+    $('b-out').innerHTML = `<table><thead><tr><th>Napadač ↓ → ${esc(me.label)}</th>${Array.from({ length: w }, (_, k) => `<th class="c">Move ${k + 1}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${nameCell(r.t, spreadNote(r.t, cond, false))}${r.rs.map((x) => cell(x, true)).join('')}${'<td class="c none"></td>'.repeat(w - r.rs.length)}</tr>`).join('')}</tbody></table>`;
+  }
+}
+
+// ---------- Speed ----------
+function speedRows(oppList, sOpts, cond) {
+  const rows = [];
+  const add = (i, side) => {
+    const base = i.species.baseStats.spe;
+    const stage0 = side === 'me' ? cond.stages.me.spe : cond.stages.op.spe;
+    const stage = side === 'me' ? stage0 : Math.max(-6, stage0 - (sOpts.icy ? 1 : 0));
+    const mods = (tw) => ({ weather: cond.weather, tailwind: tw, unburden: sOpts.unb, stage });
+    const mods0 = (tw) => ({ weather: cond.weather, tailwind: tw, unburden: sOpts.unb, stage: stage0 });
+    const tw = side === 'me' ? sOpts.twme : sOpts.twop;
+    if (side === 'me') {
+      const st = L.calcStat('spe', base, (i.set.sp || {}).spe || 0, i.nature);
+      rows.push({ i, side, stat: st, lo: L.finalSpeed(st, i.ability, i.item, mods(tw)), hi: null });
+    } else {
+      const lo = L.calcStat('spe', base, 0, i.nature), hi = L.calcStat('spe', base, 32, i.nature);
+      const pop = L.assumeSp(i.set, 'popular', i.cats).spe;
+      const pst = L.calcStat('spe', base, pop, i.nature);
+      rows.push({ i, side, stat: pst, lo: L.finalSpeed(lo, i.ability, i.item, mods(tw)), hi: L.finalSpeed(hi, i.ability, i.item, mods(tw)), pop: L.finalSpeed(pst, i.ability, i.item, mods(tw)),
+        before: sOpts.icy ? { lo: L.finalSpeed(lo, i.ability, i.item, mods0(tw)), hi: L.finalSpeed(hi, i.ability, i.item, mods0(tw)), pop: L.finalSpeed(pst, i.ability, i.item, mods0(tw)) } : null });
+    }
+  };
+  team.filter((i) => i.ok).forEach((i) => add(i, 'me'));
+  oppList.filter((i) => i.ok).forEach((i) => add(i, 'opp'));
+  const key = (r) => (r.side === 'me' ? r.lo : (cond.assume === 'worst' ? (sOpts.tr ? r.lo : r.hi) : r.pop));
+  rows.sort((a, b) => (sOpts.tr ? key(a) - key(b) : key(b) - key(a)));
+  return { rows, key };
+}
+function speedTable(oppList, sOpts) {
+  const cond = readConds();
+  const { rows, key } = speedRows(oppList, sOpts, cond);
+  return `<table><thead><tr><th>#</th><th>Pokemon</th><th>Base</th><th>Nature</th><th>Stat (bez mod.)</th><th>Finalna brzina</th><th>Raspon protivnika (0–32 SP)</th></tr></thead><tbody>${rows.map((r, n) => `
+    <tr class="${r.side === 'me' ? 'mine' : ''}"><td>${n + 1}</td><td><b>${esc(r.i.label)}</b>${r.i.mega ? '<span class="tag">Mega</span>' : ''}${r.i.item === 'Choice Scarf' ? '<span class="tag">Scarf</span>' : ''}<span class="small muted"> ${r.side === 'me' ? 'tvoj' : ''}</span></td>
+    <td>${r.i.species.baseStats.spe}</td><td>${esc(r.i.nature)}</td><td>${r.stat}</td><td class="dmg">${key(r)}${r.before ? `<span class="small muted" style="font-weight:400"> (bez Icy Winda ${key({ ...r, ...r.before })})</span>` : ''}</td>
+    <td class="small muted">${r.side === 'opp' ? `${r.lo}–${r.hi} (popularan: ${r.pop})` : ''}</td></tr>`).join('')}</tbody></table>
+    <p class="small muted">${sOpts.tr ? 'Trick Room: najsporiji ide prvi (protivnik sortiran po 0 SP u najgorem slučaju).' : 'Protivnik sortiran po ' + (cond.assume === 'worst' ? 'max brzini (32 SP, najgori slučaj).' : 'popularnom spreadu.')} Izjednačene brzine su 50/50.</p>`;
+}
+function sOptsFromUI() { return { twme: $('s-twme').checked, twop: $('s-twop').checked, tr: $('s-tr').checked, unb: $('s-unb').checked, icy: $('s-icy').checked }; }
+const DEFAULT_SPEED_EXTRA = `Annihilape Scarf (Annihilape) @ Choice Scarf
+Ability: Defiant
+Jolly Nature
+- Rage Fist
+- Close Combat
+- U-turn
+- Final Gambit`;
+let speedExtra = [];
+function loadSpeedExtra() { speedExtra = L.parseSets($('s-extra').value).map(resolveSet); }
+function renderSpeed() {
+  if (!ready) return;
+  const list = [...($('s-src').value === 'ots' ? opp : meta), ...speedExtra.filter((i) => i.ok)];
+  $('s-out').innerHTML = speedTable(list, sOptsFromUI());
+}
+
+// ---------- Matchup ----------
+function bestOf(results) {
+  let best = null;
+  for (const r of results) if (r && !r.error && (!best || r.maxPct > best.maxPct)) best = r;
+  return best || results.find((r) => r) || null;
+}
+function matrixCell(results) {
+  const b = bestOf(results);
+  if (!b) return '<td class="c none">–</td>';
+  const all = results.filter((r) => r && !r.error).map((r) => `${r.move}: ${r.minPct.toFixed(1)}–${r.maxPct.toFixed(1)}%`).join('\n');
+  const html = cell(b, true);
+  return html.replace(/title="[^"]*"/, `title="${esc(all + '\n\n' + (b.desc || ''))}"`);
+}
+function renderMatchup() {
+  if (!ready) return;
+  const txt = $('m-input').value;
+  store.set('ots', txt);
+  opp = L.parseSets(txt).map(resolveSet);
+  if (!opp.length) { $('m-out').innerHTML = ''; $('m-msg').textContent = 'Nalepi tim protivnika.'; return; }
+  const cond = readConds();
+  const mine = team.filter((i) => i.ok), theirs = opp.filter((i) => i.ok);
+  const warn = opp.flatMap((i) => i.warnings.map((w) => `${i.label}: ${w}`));
+  $('m-msg').textContent = `${theirs.length} Pokemona učitano.`;
+  const mineShape = mine.map(flagShape);
+  const tf = L.teamFlags(theirs.map(flagShape));
+  const cards = theirs.map((o) => {
+    const fl = L.threatFlags(flagShape(o), mineShape);
+    const ohko = mine.flatMap((m) => damaging(o).map((mv) => calcOne(o, o.set, m, m.set, mv, cond, 'atk')).filter((r) => r && !r.error && r.maxPct >= 100).map((r) => `${r.move} → ${m.label} (${r.minPct.toFixed(0)}–${r.maxPct.toFixed(0)}%)`));
+    const myKo = mine.flatMap((m) => damaging(m).map((mv) => calcOne(m, m.set, o, o.set, mv, cond, 'def')).filter((r) => r && !r.error && r.maxPct >= 100).map((r) => `${m.label} ${r.move} (${r.minPct.toFixed(0)}–${r.maxPct.toFixed(0)}%)`));
+    return `<div class="card"><h3>${esc(o.label)}${o.mega ? '<span class="tag">Mega</span>' : ''}</h3>
+      <div class="small muted">${esc(o.item)} · ${esc(o.ability)} · ${esc(o.nature)} · ${esc(o.moves.join(', '))}</div>
+      <ul class="small">${fl.map((x) => `<li class="sev${x.sev}">${esc(x.text)}</li>`).join('')}
+      ${ohko.length ? `<li class="sev3">Može OHKO: ${esc(ohko.join('; '))}</li>` : ''}
+      ${myKo.length ? `<li>Tvoji mogući OHKO-ovi: ${esc(myKo.join('; '))}</li>` : '<li class="muted">Nemaš OHKO na njega u ovim uslovima.</li>'}</ul></div>`;
+  }).join('');
+  const off = `<table><thead><tr><th>Ti ↓ / oni →</th>${theirs.map((o) => `<th class="c">${esc(o.label)}</th>`).join('')}</tr></thead><tbody>${mine.map((m) => `<tr>${nameCell(m)}${theirs.map((o) => matrixCell(damaging(m).map((mv) => calcOne(m, m.set, o, o.set, mv, cond, 'def')))).join('')}</tr>`).join('')}</tbody></table>`;
+  const def = `<table><thead><tr><th>Oni ↓ / ti →</th>${mine.map((m) => `<th class="c">${esc(m.label)}</th>`).join('')}</tr></thead><tbody>${theirs.map((o) => `<tr>${nameCell(o)}${mine.map((m) => matrixCell(damaging(o).map((mv) => calcOne(o, o.set, m, m.set, mv, cond, 'atk')))).join('')}</tr>`).join('')}</tbody></table>`;
+  const plan = planForTeam(theirs.map((o) => ({ species: o.species.name })));
+  $('m-out').innerHTML = `
+    ${plan ? `<div class="panel"><h2>Tvoj plan: ${esc(plan.name)}</h2><div class="small"><b>Lead:</b> ${esc(plan.lead || '—')} · <b>Pozadi:</b> ${esc(plan.back || '—')}${plan.never ? ` · <b>Ne nosi:</b> ${esc(plan.never)}` : ''}</div>${plan.why ? `<p class="small" style="margin:4px 0 0">${esc(plan.why)}</p>` : ''}<p class="small muted" style="margin:4px 0 0">Ceo plan u tabu Planovi.</p></div>` : ''}
+    ${warn.length ? `<div class="panel warn small">${warn.map(esc).join('<br>')}</div>` : ''}
+    <div class="panel"><h2>Pregled tima</h2><ul class="small">${tf.map((t) => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Ništa posebno.</li>'}</ul></div>
+    <div class="panel"><h2>Pretnje po Pokemonu</h2><div class="cards">${cards}</div></div>
+    <div class="panel scroll"><h2>Tvoj najjači napad na svakog (pređi mišem za sve napade)</h2>${off}</div>
+    <div class="panel scroll"><h2>Njihov najjači napad na tvoje</h2>${def}</div>
+    <div class="panel scroll"><h2>Brzina (bez Tailwind/TR; za scenarije koristi tab Brzina)</h2>${speedTable(opp, { twme: false, twop: false, tr: false, unb: false, icy: false })}</div>`;
+}
+
+// ---------- Team & meta views ----------
+function statsLine(i) {
+  const sp = i.set.sp || L.assumeSp(i.set, 'popular', i.cats);
+  return L.STATS.map((s) => `${{ hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' }[s]} ${L.calcStat(s, i.species.baseStats[s], sp[s] || 0, i.nature)}`).join(' · ');
+}
+function renderTeam() {
+  if (!ready) return;
+  $('t-out').innerHTML = team.map((i) => !i.ok ? `<div class="card bad">${esc(i.warnings.join(', '))}</div>` : `<div class="card"><h3>${esc(i.label)}${i.mega ? '<span class="tag">Mega</span>' : ''}</h3>
+    <div class="small muted">${esc(i.item)} · ${esc(i.ability)}${i.baseAbility && i.baseAbility !== i.ability ? ` (pre Mege: ${esc(i.baseAbility)})` : ''} · ${esc(i.nature)}</div>
+    <div class="stats">${statsLine(i)}</div>
+    <div class="small">SP: ${i.set.sp ? L.spTotal(i.set.sp) + '/66' + (i.set.statUnit === 'ev' ? ' (pretvoreno iz EV)' : '') : '<span class="warn">nema, pretpostavljen standard</span>'}</div>
+    <div class="small">${esc(i.moves.join(' · '))}</div>
+    ${i.warnings.length ? `<div class="small warn">${esc(i.warnings.join('; '))}</div>` : ''}</div>`).join('');
+  $('t-msg').textContent = `${team.filter((i) => i.ok).length}/6 Pokemona. Statovi treba da se poklapaju sa igrom.`;
+}
+function renderMeta() {
+  if (!ready) return;
+  $('x-msg').textContent = `${meta.filter((i) => i.ok).length} setova.`;
+  $('x-old').style.display = REG.cur === 'M-C' && $('x-input').value.trim() !== DEFAULT_META.trim() ? '' : 'none';
+  const f = ($('x-filter').value || '').trim().toLowerCase();
+  const shown = meta.filter((i) => !f || !i.ok || [i.label, i.species.name, i.item, i.ability, i.nature, ...i.moves].some((x) => (x || '').toLowerCase().includes(f)));
+  const base = (i) => L.STATS.map((s) => i.species.baseStats[s]).join(' / ');
+  const spCell = (i) => { const own = i.set.sp && L.spTotal(i.set.sp) > 0; const sp = own ? i.set.sp : L.assumeSp(i.set, 'popular', i.cats); const why = !own && TB.why.get(tbKey(i.set)); return `${esc(spTxt(sp) || '—')} <span class="muted">(${own ? 'iz seta' : why ? 'turnirska procena: ' + esc(why) : TB.running ? 'procena, računam…' : 'procena'})</span>`; };
+  $('x-out').innerHTML = `<table><thead><tr><th>Set</th><th>Base (HP/Atk/Def/SpA/SpD/Spe)</th><th>SP (spread)</th><th>Moveovi</th><th>Upozorenja</th></tr></thead><tbody>${shown.map((i) => !i.ok ? `<tr><td colspan="5" class="bad">${esc(i.warnings.join(', '))}</td></tr>` : `<tr>${nameCell(i)}<td class="stats">${base(i)}</td><td class="stats" title="${esc(statsLine(i))}">${spCell(i)}</td><td class="small">${esc(i.moves.join(', '))}</td><td class="small warn">${esc(i.warnings.join('; '))}</td></tr>`).join('')}</tbody></table>`;
+}
+function renderInfo() {
+  $('i-bp').innerHTML = `<p class="small">${Object.entries(BP_OVERRIDES).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</p>`;
+  const w = [...globalWarn, ...new Set([...team, ...meta].flatMap((i) => i.warnings.map((x) => `${i.label}: ${x}`)))];
+  $('i-warn').innerHTML = w.length ? w.map(esc).join('<br>') : 'Nema.';
+}
+
+/*REPLAYUI*/
+/*SOLVERUI*/
+/*TRAINERUI*/
+/*PLANSUI*/
+/*TESTERUI*/
+/*CHECKLISTUI*/
+/*DISAGREEUI*/
+/*LIBRARYUI*/
+/*POSITIONUI*/
+/*DRILLUI*/
+/*SHEETUI*/
+
+// ---------- State & wiring ----------
+function loadTeam() { team = L.parseSets($('t-input').value).map(resolveSet); }
+function regDefault(k) { return k === 'meta' ? DEFAULT_META : DEFAULT_SPEED_EXTRA; }
+function regApplyInputs() {
+  // a regulation without its own lists starts from M-C's (most of the meta carries over)
+  const mc = (k, d) => store.get(k + '@M-C', null) ?? store.get(k, d);
+  $('x-input').value = regGet('meta', null) ?? mc('meta', DEFAULT_META);
+  $('s-extra').value = regGet('speed-extra', null) ?? mc('speed-extra', DEFAULT_SPEED_EXTRA);
+  $('x-custom').value = regGet('custom', null) ?? mc('custom', '');
+  $('h-reg').textContent = 'Reg ' + REG.cur; $('x-regname').textContent = REG.cur;
+  document.title = 'VGC alati · Reg ' + REG.cur;
+}
+function renderPickers() {
+  $('g-reg').innerHTML = REG.list.map((r) => `<option${r === REG.cur ? ' selected' : ''}>${esc(r)}</option>`).join('');
+  $('g-team').innerHTML = TEAMS.list.map((t) => `<option value="${esc(t.id)}"${t.id === TEAMS.cur ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+}
+function switchReg(r) {
+  REG.cur = r; store.set('reg', r); regApplyInputs(); renderPickers();
+  if (typeof renderPlans === 'function') renderPlans();
+  if (ready) { loadCustom(); loadTeam(); loadMeta(); renderAll(); }
+}
+function switchTeam(id) {
+  TEAMS.cur = id; teamsSave();
+  $('t-input').value = curTeam().text; $('t-name').value = curTeam().name;
+  if (typeof solverCfgText !== 'undefined') solverCfgText = null;
+  renderPickers();
+  if (typeof renderPlans === 'function') renderPlans();
+  if (ready) { loadTeam(); renderAll(); }
+}
+function loadMeta() { meta = L.parseSets($('x-input').value).map(resolveSet); loadSpeedExtra(); TB.done = false; TB.map.clear(); if (ready) computeTB(); }
+function renderAll() { renderBatch(); renderSpeed(); renderTeam(); renderMeta(); renderInfo(); if (opp.length || $('m-input').value.trim()) renderMatchup(); if ($('r-input').value.trim()) renderReplay(); }
+
+function route() {
+  const v = (location.hash || '#batch').slice(1);
+  const ok = ['batch', 'matchup', 'brzina', 'tim', 'meta', 'replay', 'trening', 'planovi', 'info', 'tester', 'partije', 'pozicija', 'dril'].includes(v) ? v : 'batch';
+  document.querySelectorAll('section.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + ok));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + ok));
+  $('conds').style.display = ['batch', 'matchup', 'brzina', 'tester'].includes(ok) ? '' : 'none';
+  // views that need the calc engine render only once it is loaded (and a failing view never stops the page)
+  try {
+    if (ok === 'tester' && ready) renderTester();
+    if (ok === 'partije' && typeof renderLibrary === 'function') renderLibrary();
+    if (ok === 'pozicija' && ready && typeof renderPosition === 'function') renderPosition();
+    if (ok === 'dril' && typeof renderDrill === 'function') renderDrill();
+  } catch (e) { console.error('view', ok, e); }
+}
+async function copy(text, msgEl) {
+  try { await navigator.clipboard.writeText(text); msgEl.textContent = 'Kopirano.'; } catch { msgEl.textContent = 'Kopiranje nije dozvoljeno ovde; označi tekst ručno.'; }
+}
+
+function markStages() { document.querySelectorAll('select.stage').forEach((el) => el.classList.toggle('nz', el.value !== '0')); }
+function init() {
+  document.querySelectorAll('select.stage').forEach((el) => {
+    el.innerHTML = [6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6].map((n) => `<option value="${n}"${n === 0 ? ' selected' : ''}>${n > 0 ? '+' + n : n}</option>`).join('');
+  });
+  document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('select.stage')) markStages(); });
+  teamsLoad();
+  $('t-input').value = curTeam().text;
+  $('t-name').value = curTeam().name;
+  regApplyInputs();
+  renderPickers();
+  $('m-input').value = store.get('ots', '');
+  $('r-input').value = store.get('replay', '');
+  $('r-nick').value = store.get('nick', '');
+  const savedCond = JSON.parse(store.get('cond', '{}') || '{}');
+  for (const [k, v] of Object.entries(savedCond)) { const el = $(k); if (!el) continue; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+  markStages();
+  $('st-reset').addEventListener('click', () => { document.querySelectorAll('select.stage').forEach((el) => { el.value = '0'; }); markStages(); $('conds').dispatchEvent(new Event('change')); });
+  window.addEventListener('hashchange', route); route();
+  $('conds').addEventListener('change', () => {
+    const s = {}; $('conds').querySelectorAll('input,select').forEach((el) => { s[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+    store.set('cond', JSON.stringify(s));
+    renderBatch(); renderSpeed(); if (opp.length) renderMatchup();
+  });
+  $('b-dir').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; bDir = b.dataset.v; $('b-dir').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderBatch(); });
+  $('b-assume').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $('c-assume').value = b.dataset.v; $('conds').dispatchEvent(new Event('change')); });
+  $('b-mons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; bMon = +b.dataset.k; renderBatch(); });
+  $('b-filter').addEventListener('input', renderBatch);
+  $('b-sort').addEventListener('change', renderBatch);
+  $('m-go').addEventListener('click', renderMatchup);
+  wireTrainer();
+  wirePlans();
+  wireTester();
+  wireLibrary();
+  wirePosition();
+  wireDrill();
+  wireSheet();
+  $('r-go').addEventListener('click', renderReplay);
+  $('r-file').addEventListener('change', (e) => { if (e.target.files.length) loadReplayFiles(e.target.files); });
+  $('r-game').addEventListener('change', () => { const f = rFiles[+$('r-game').value]; if (f) { $('r-input').value = R.extractLog(f.text); renderReplay(); } });
+  const dz = $('v-replay');
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); });
+  dz.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) loadReplayFiles(e.dataTransfer.files); });
+  $('r-side').addEventListener('change', renderReplay);
+  document.querySelectorAll('#v-brzina input, #v-brzina select').forEach((el) => el.addEventListener('change', renderSpeed));
+  $('t-save').addEventListener('click', () => { const t = curTeam(); t.text = $('t-input').value; t.name = $('t-name').value.trim() || t.name; teamsSave(); renderPickers(); loadTeam(); renderAll(); $('t-msg').textContent += ' Sačuvano.'; });
+  $('t-new').addEventListener('click', () => { const t = curTeam(); const n = { id: 't' + Date.now().toString(36), name: t.name + ' (kopija)', reg: REG.cur, text: $('t-input').value }; TEAMS.list.push(n); switchTeam(n.id); });
+  $('t-blank').addEventListener('click', () => { const n = { id: 't' + Date.now().toString(36), name: 'Novi tim ' + (TEAMS.list.length + 1), reg: REG.cur, text: '' }; TEAMS.list.push(n); switchTeam(n.id); });
+  $('t-del').addEventListener('click', (e) => {
+    if (TEAMS.list.length < 2) { $('t-msg').textContent = 'Ne možeš obrisati jedini tim.'; return; }
+    if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = 'Sigurno obriši?'; return; }
+    delete e.target.dataset.sure; e.target.textContent = 'Obriši tim';
+    TEAMS.list = TEAMS.list.filter((t) => t.id !== TEAMS.cur); switchTeam(TEAMS.list[0].id);
+  });
+  $('g-team').addEventListener('change', (e) => switchTeam(e.target.value));
+  $('g-reg').addEventListener('change', (e) => switchReg(e.target.value));
+  $('x-addreg').addEventListener('click', () => {
+    const r = $('x-newreg').value.trim().toUpperCase(); if (!r || REG.list.includes(r)) { $('x-msg').textContent = r ? 'Ta regulacija već postoji.' : 'Upiši ime, npr. M-D.'; return; }
+    const metaText = $('x-input').value, custom = $('x-custom').value;
+    REG.list.push(r); store.set('regs', JSON.stringify(REG.list));
+    store.set('meta@' + r, metaText); store.set('custom@' + r, custom);
+    $('x-newreg').value = ''; switchReg(r);
+  });
+  $('x-custom-save').addEventListener('click', () => { regSet('custom', $('x-custom').value); const c = loadCustom(); $('x-custom-msg').textContent = `${c.roster.size ? c.roster.size + ' na spisku' : 'spisak prazan (bez provere)'}${Object.keys(c.byName).length ? ', ' + Object.keys(c.byName).length + ' sa ručnim statovima' : ''}${c.errors.length ? ', neispravni redovi: ' + c.errors.length : ''}.`; if (ready) { loadTeam(); loadMeta(); renderAll(); } });
+  $('t-copy').addEventListener('click', () => copy($('t-input').value, $('t-msg')));
+  $('x-save').addEventListener('click', () => { regSet('meta', $('x-input').value); loadMeta(); renderAll(); });
+  $('x-filter').addEventListener('input', renderMeta);
+  $('s-extra-save').addEventListener('click', () => { regSet('speed-extra', $('s-extra').value); loadSpeedExtra(); renderSpeed(); $('s-extra-msg').textContent = `${speedExtra.filter((i) => i.ok).length} dodatnih.`; });
+  $('s-extra-reset').addEventListener('click', () => { $('s-extra').value = regDefault('speed-extra'); regSet('speed-extra', $('s-extra').value); loadSpeedExtra(); renderSpeed(); });
+  $('x-reset').addEventListener('click', () => { $('x-input').value = regDefault('meta'); regSet('meta', $('x-input').value); loadMeta(); renderAll(); });
+  $('x-copy').addEventListener('click', () => copy($('x-input').value, $('x-msg')));
+}
+
+init();
+loadLibs().then(() => {
+  ready = true;
+  loadCustom();
+  loadTeam(); loadMeta();
+  const st = $('status');
+  st.textContent = 'Engine spreman';
+  renderAll();
+  route();
+  computeTB();
+  const n = globalWarn.size + [...team, ...meta].reduce((a, i) => a + i.warnings.length, 0);
+  if (n) st.innerHTML = `Engine spreman · <a href="#info">${n} upozorenja</a>`;
+}).catch((e) => {
+  const st = $('status');
+  st.className = 'err';
+  st.textContent = 'Engine se nije učitao: ' + (e && e.message || e);
+  $('b-out').innerHTML = `<p class="bad">Calc biblioteke (jsDelivr) nisu učitane. Proveri internet i osveži stranu.<br><span class="small">${esc(e && e.stack || e)}</span></p>`;
+});
+</script>
+</body>
+</html>

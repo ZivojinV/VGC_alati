@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+process.chdir('/home/claude/vgc');
+const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 1300, height: 1400 } });
+await page.route('**/*', (r) => { const u = r.request().url();
+  if (u.includes('@smogon/calc')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/calc2.js','utf8') });
+  if (u.includes('@pkmn/dex')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/dex.js','utf8') });
+  if (u.startsWith('http://app/')) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync('dist/index.html','utf8') });
+  return r.abort(); });
+await page.goto('http://app/#tester');
+await page.waitForFunction(() => document.getElementById('status').textContent.includes('spreman'));
+await page.waitForTimeout(500);
+await page.click('[data-opt="1"]'); await page.waitForTimeout(300);
+await page.click('#tt-run'); await page.waitForTimeout(300);
+await page.screenshot({ path: '/tmp/tester.png' });
+await b.close();

@@ -1,0 +1,5 @@
+export const Generations = { get: () => ({ abilities: { get: (id) => (id === 'dragonize' ? undefined : { id }) }, moves: { get: (id) => ({ target: ['rockslide','hypervoice','heatwave','icywind','dazzlinggleam','earthquake','muddywater','blizzard','makeitrain','expandingforce'].includes(id) ? 'allAdjacentFoes' : 'normal' }) } }) };
+export class Pokemon { constructor(gen, name, o) { this.name = name; this.o = o; this.hp = (o.overrides.baseStats.hp || 80) + 75 + Math.round((o.evs.hp + 4) / 8); } maxHP() { return this.hp; } }
+export class Move { constructor(gen, name, o) { this.name = name; this.o = o; } }
+export class Field { constructor(o) { this.o = o; } }
+export function calculate(gen, a, d, m, f) { const x = (a.name.length * 7 + m.name.length * 13 + d.name.length * 3) % 220; return { damage: Array.from({length:16},(_,i)=>Math.round(x*(0.85+i*0.01))), range: () => [x, Math.round(x * 1.18)], kochance: () => ({ text: x > 150 ? 'guaranteed OHKO' : 'possible 2HKO' }), desc: () => `${a.name} ${m.name} vs ${d.name}` }; }

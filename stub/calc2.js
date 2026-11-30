@@ -1,0 +1,8 @@
+export const Generations = { get: () => ({ abilities: { get: (id) => (id === 'dragonize' ? undefined : { id }) }, moves: { get: (id) => ({ target: ['rockslide','hypervoice','heatwave','icywind','dazzlinggleam','earthquake','muddywater','blizzard','makeitrain','expandingforce'].includes(id) ? 'allAdjacentFoes' : 'normal' }) } }) };
+const PH = ['High Horsepower','Iron Head','Rock Slide','Knock Off','Low Kick','Dire Claw','Close Combat','Fake Out','Grassy Glide','Wood Hammer','Flare Blitz','Darkest Lariat','Kowtow Cleave','Sucker Punch','Last Respects','Wave Crash','Aqua Jet','Flip Turn','Dragon Claw','Earthquake','Stomping Tantrum','Brave Bird','Head Smash','Extreme Speed','Leech Life','Quick Attack'];
+const sp = (ev) => Math.round((ev + 4) / 8);
+const BM = (b) => (b >= 0 ? (2 + b) / 2 : 2 / (2 - b));
+export class Pokemon { constructor(gen, name, o) { this.name = name; this.o = o; const bs = o.overrides.baseStats; this.hp = (bs.hp || 80) + 75 + sp(o.evs.hp); this.st = {}; for (const k of ['atk','def','spa','spd','spe']) this.st[k] = Math.floor((bs[k] + 20 + sp(o.evs[k])) * BM((o.boosts || {})[k] || 0)); } maxHP() { return this.hp; } }
+export class Move { constructor(gen, name, o) { this.name = name; this.o = o; } }
+export class Field { constructor(o) { this.o = o; } }
+export function calculate(gen, a, d, m, f) { const ph = PH.includes(m.name); const x = Math.floor((Math.floor(22 * 90 * a.st[ph ? 'atk' : 'spa'] / d.st[ph ? 'def' : 'spd']) / 50 + 2) * 1.5); return { damage: Array.from({length:16},(_,i)=>Math.round(x*(0.85+i*0.01))), range: () => [x, Math.round(x * 1.18)], kochance: () => ({ text: x > 150 ? 'guaranteed OHKO' : 'possible 2HKO' }), desc: () => `${a.name} ${m.name} vs ${d.name}` }; }

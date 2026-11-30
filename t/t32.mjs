@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+process.chdir('/home/claude/vgc');
+const T = process.env.TURN || '2';
+const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 1400, height: 1800 } }); const errs = [];
+page.on('pageerror', (e) => errs.push(e.message));
+await page.route('**/*', (r) => { const u = r.request().url();
+  if (u.includes('@smogon/calc')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/calc2.js','utf8') });
+  if (u.includes('@pkmn/dex')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/dex.js','utf8') });
+  if (u.startsWith('http://app/')) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync('dist/index.html','utf8') });
+  return r.abort(); });
+await page.goto('http://app/#replay');
+await page.waitForFunction(() => document.getElementById('status').textContent.includes('spreman'));
+await page.fill('#r-nick', 'zileu');
+await page.setInputFiles('#r-file', '/mnt/user-data/uploads/Downloads/Gen9ChampionsVGC2026RegMCBo3-2026-11-26-lawrence123-zileu.html');
+await page.waitForTimeout(500);
+await page.goto('http://app/#pozicija'); await page.waitForTimeout(300);
+await page.selectOption('#pz-fromturn', T); await page.click('#pz-load'); await page.waitForTimeout(300);
+await page.click('#pz-go');
+const t0 = Date.now(); let last = '';
+for (let i = 0; i < 40; i++) { await page.waitForTimeout(3000); const s = await page.textContent('#pz-status'); if (s !== last) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', s); last = s; } if (!(await page.isVisible('#pz-stop'))) break; }
+console.log('ERR', errs); await b.close();

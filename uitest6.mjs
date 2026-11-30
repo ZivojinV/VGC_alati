@@ -1,0 +1,28 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+const b = await chromium.launch(); const page = await b.newPage(); const errs = [];
+page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+await page.route('**/*', (r) => { const u = r.request().url();
+  if (u.includes('@smogon/calc')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/calc.js','utf8') });
+  if (u.includes('@pkmn/dex')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/dex.js','utf8') });
+  if (u.startsWith('http://app/')) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync('dist/index.html','utf8') });
+  return r.abort(); });
+await page.setViewportSize({ width: 1400, height: 1500 });
+await page.goto('http://app/#replay');
+await page.waitForFunction(() => document.getElementById('status').textContent.includes('spreman'));
+await page.fill('#r-nick', 'zileu');
+await page.setInputFiles('#r-file', '/mnt/user-data/uploads/Downloads/Gen9ChampionsVGC2026RegMCBo3-2026-11-16-zileu-seeyouatlaic.html');
+await page.waitForTimeout(400);
+await page.selectOption('#ta-turn', '2');
+await page.click('#ta-go');
+await page.waitForFunction(() => document.querySelector('#ta-out table'), null, { timeout: 60000 });
+console.log((await page.textContent('#ta-out')).replace(/\s+/g, ' ').slice(0, 900));
+await page.click('#ta-out tr[data-i]');
+console.log('detail:', (await page.textContent('#ta-detail')).replace(/\s+/g, ' ').slice(0, 400));
+await page.check('#ta-out .ta-read >> nth=0'); await page.click('#ta-read');
+console.log('read header:', await page.textContent('#ta-out thead tr th:nth-child(3)'));
+await page.click('#ta-cfgbtn'); console.log('cfg visible:', await page.isVisible('#ta-cfgtext'));
+await page.locator('#ta-out').scrollIntoViewIfNeeded();
+await page.screenshot({ path: 'shot-solver.png', fullPage: true });
+for (const n of ['1','3','4','5','6','7','8']) { await page.selectOption('#ta-turn', n); await page.click('#ta-go'); await page.waitForFunction(() => document.querySelector('#ta-out table') || /nema/i.test(document.querySelector('#ta-out').textContent), null, { timeout: 60000 }); const t = (await page.textContent('#ta-out')).replace(/\s+/g,' '); console.log('T'+n, (t.match(/\d+ tvojih × \d+ njegovih opcija, \d+ ms/)||[t.slice(0,120)])[0], t.includes('Nisam uspeo') ? 'NO MATCH' : 'match ok'); }
+console.log('ERRORS:', errs.join('\n') || 'none'); await b.close();
