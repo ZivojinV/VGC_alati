@@ -422,7 +422,7 @@ async function endgameExact(st, mine, theirs, baseCtx, budgetMs, onProgress0, mu
   if (reg) {
     try {
       const onPartial = xopts && xopts.onDepth ? (r) => { if (r) xopts.onDepth(finish({ ...r, rows: new Map(r.rows) })); } : null;
-      const r = await solverWorkerRun({ type: 'endgame', st, mine, theirs, ctx: plainCtx, budgetMs, must, reg: regForWorker(reg), allRows, xopts: xopts ? { maximin: !!xopts.maximin, untilFull: !!xopts.untilFull, partial: !!xopts.onDepth } : null }, onProgress, onPartial);
+      const r = await solverWorkerRun({ type: 'endgame', st, mine, theirs, ctx: plainCtx, budgetMs, must, reg: regForWorker(reg), allRows, xopts: xopts ? { maximin: !!xopts.maximin, untilFull: !!xopts.untilFull, partial: !!xopts.onDepth, par: !!xopts.par, parN: +(store.get('pz-parN', '0')) || 0 } : null }, onProgress, onPartial);
       if (r && r.stopped) return null;
       if (r && !r.error) { window.__vgcWorker = (window.__vgcWorker || 0) + 1; return finish({ ...r, rows: new Map(r.rows) }); }
       if (r && r.error) console.warn('worker:', r.error);

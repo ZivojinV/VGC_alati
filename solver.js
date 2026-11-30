@@ -1488,6 +1488,142 @@ const S = (() => {
       } catch (e) { b.line = b.line || null; }
     }
   }
+  // Parallel endgameExact: every root cell (a full search of the position after one turn) is computed by a pool
+  // of workers, each with its own transposition table. The root double oracle, move ordering, the option rows
+  // and maximin run here with the same rules as endgameExact; candidates are evaluated in parallel batches
+  // (no early cut-off inside a batch, so a bit more work, but the same choices).
+  // pool: { size, cells(d, pairs, deadline, onDone) -> Promise<[{v, open, cut, sims}]>, line(i, j, depth, ms) -> Promise<lines|null> }
+  async function endgameExactPar(st, mine, theirs, baseCtx, budgetMs, onProgress, must, allRows, opts, pool) {
+    const deadline = Date.now() + budgetMs;
+    let best = null, prev = null;
+    must = must || {};
+    const mm = (must.mine || []).filter((i) => i >= 0), mo = (must.opp || []).filter((j) => j >= 0);
+    const P = Math.max(1, pool.size);
+    for (let d = 1; d <= 14; d++) {
+      const ctx = { ...baseCtx, exact: true, memo: null, supp: null, rollMemo: null, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner };
+      if (onProgress) onProgress(d, 0, 1);
+      const cache = new Map();
+      let open = false, cut = false, sims = 0, done = 0;
+      const need = async (pairs, phase) => {
+        const miss = [], seen = new Set();
+        for (const [i, j] of pairs) { const k = i * 4096 + j; if (!cache.has(k) && !seen.has(k)) { seen.add(k); miss.push([i, j]); } }
+        if (!miss.length || cut) return;
+        if (Date.now() > deadline) { cut = true; return; }
+        const res = await pool.cells(d, miss, deadline, (n) => { if (onProgress) onProgress(d, done + n, 0, phase || 'root'); });
+        res.forEach((r, n) => { const [i, j] = miss[n]; cache.set(i * 4096 + j, r.v); if (r.open) open = true; if (r.cut) cut = true; sims += r.sims || 0; });
+        done += miss.length;
+      };
+      const cell = (i, j) => cache.get(i * 4096 + j);
+      // ---- root double oracle ----
+      const quick = new Map();
+      const q = (i, j) => { const k = i * 4096 + j; let v = quick.get(k); if (v === undefined) { v = 0; for (const o of outcomes(st, mine[i], theirs[j], ctx.dmg, 1, null, 0)) { const t = terminal(o.st); v += o.p * (t !== null ? termVal(o.st, t, ctx) : ctx.win ? winLeaf(o.st, ctx) : score(o.st, ctx.W, ctx.keys) - ctx.base); } quick.set(k, v); } return v; };
+      let R = topK(st, 'me', mine, ctx, 3, mm), C = topK(st, 'opp', theirs, ctx, 3, mo);
+      if (!R.length) R = [0];
+      if (!C.length) C = [0];
+      let sol = null;
+      const eps = ctx.win ? 1e-4 : 1e-3, brK = ctx.brKRoot || 16;
+      for (let round = 0; round < 40; round++) {
+        await need(R.flatMap((i) => C.map((j) => [i, j])));
+        if (cut) break;
+        sol = solveLP(R.map((i) => C.map((j) => cell(i, j))));
+        const suppC = C.map((j, k) => [j, sol.y[k]]).filter(([, p]) => p > 1e-6);
+        const suppR = R.map((i, k) => [i, sol.x[k]]).filter(([, p]) => p > 1e-6);
+        const rowsOut = mine.map((_, i) => i).filter((i) => !R.includes(i));
+        const colsOut = theirs.map((_, j) => j).filter((j) => !C.includes(j));
+        const ordR = rowsOut.map((i) => [i, suppC.reduce((a, [j, p]) => a + p * q(i, j), 0)]).sort((a, b) => b[1] - a[1]).slice(0, brK);
+        const ordC = colsOut.map((j) => [j, suppR.reduce((a, [i, p]) => a + p * q(i, j), 0)]).sort((a, b) => a[1] - b[1]).slice(0, brK);
+        await need([...ordR.flatMap(([i]) => suppC.map(([j]) => [i, j])), ...ordC.flatMap(([j]) => suppR.map(([i]) => [i, j]))]);
+        if (cut) break;
+        let added = false;
+        let bi = -1, bv = sol.value + eps;
+        for (const [i] of ordR) { const v = suppC.reduce((a, [j, p]) => a + p * cell(i, j), 0); if (v > bv) { bv = v; bi = i; } }
+        if (bi >= 0) { R.push(bi); added = true; }
+        let bj = -1, bw = sol.value - eps;
+        for (const [j] of ordC) { const v = suppR.reduce((a, [i, p]) => a + p * cell(i, j), 0); if (v < bw) { bw = v; bj = j; } }
+        if (bj >= 0) { C.push(bj); added = true; }
+        if (!added) break;
+      }
+      if (cut || !sol) break;
+      const eqC = C.filter((_, k) => sol.y[k] > 1e-6);
+      const eqR = R.filter((_, k) => sol.x[k] > 1e-6);
+      const cols = [...new Set([...eqC, ...topK(st, 'opp', theirs, ctx, 6, mo)])];
+      let rowsWanted;
+      if (allRows) rowsWanted = mine.map((_, i) => i);
+      else {
+        const qk = mine.map((mj, i) => [i, cols.reduce((a, j) => a + evalCell(st, mj, theirs[j], ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0), 0)]).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([i]) => i);
+        rowsWanted = [...new Set([...eqR, ...R, ...qk, ...mm])];
+      }
+      rowsWanted = [...new Set([...eqR, ...R, ...mm, ...rowsWanted])];
+      await need(rowsWanted.flatMap((i) => cols.map((j) => [i, j])), 'rows');
+      if (cut) break;
+      const rows = new Map(rowsWanted.map((i) => [i, cols.map((j) => cell(i, j))]));
+      if (onProgress) onProgress(d, rowsWanted.length, rowsWanted.length);
+      const eqY = cols.map((j) => { const k = C.indexOf(j); return k >= 0 ? sol.y[k] : 0; });
+      const stable = prev && d >= 3 && Math.abs(sol.value - prev.value) < 0.005;
+      const cand = { d, rows, cols, eqY, value: sol.value, solved: !open || (!(opts && opts.untilFull) && !!stable), full: !open, exact: true, sims, par: P };
+      if (opts && opts.maximin) {
+        const byEq = [...rows.entries()].map(([i, v]) => [i, v.reduce((a, w, k) => a + w * eqY[k], 0)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
+        const candRows = [...new Set([...eqR, ...byEq.slice(0, 6), ...mm])].slice(0, opts.maximinRows || 8);
+        const out = [];
+        let gBest = -Infinity;
+        for (const i of candRows) {
+          const ord = theirs.map((oj, j) => [j, evalCell(st, mine[i], oj, ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0)]).sort((a, b) => a[1] - b[1]).map(([j]) => j);
+          const per = [];
+          let worst = Infinity, cutoff = false;
+          for (let s0 = 0; s0 < ord.length && !cutoff; s0 += P) {
+            const chunk = ord.slice(s0, s0 + P);
+            await need(chunk.map((j) => [i, j]), 'maximin');
+            if (cut) break;
+            for (const j of chunk) {
+              const v = cell(i, j); per.push([j, v]); if (v < worst) worst = v;
+              if (worst <= gBest) { cutoff = true; break; }
+            }
+          }
+          if (cut) break;
+          per.sort((a, b) => a[1] - b[1]);
+          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff });
+          if (!cutoff && worst > gBest) gBest = worst;
+          if (onProgress) onProgress(d, out.length, candRows.length, 'maximin');
+        }
+        if (cut) break;
+        cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
+      }
+      best = cand;
+      if (opts && opts.onDepth) { await addLines(best, opts.linePerDepthMs || 3000); opts.onDepth(best); }
+      if (best.solved) break;
+      prev = best;
+    }
+    if (best && (!opts || opts.line !== false) && !best.line) await addLines(best, (opts && opts.lineMs) || 8000);
+    return best;
+
+    async function addLines(b, ms) {
+      try {
+        let bi = -1, bv = -Infinity;
+        for (const [i, v] of b.rows) { const x = v.reduce((a, w, k) => a + w * b.eqY[k], 0); if (x > bv) { bv = x; bi = i; } }
+        const bj = b.cols[b.eqY.indexOf(Math.max(...b.eqY))];
+        const jobs = [pool.line(bi, bj, b.d + 1, ms)];
+        const m0 = b.maximin && b.maximin.length ? b.maximin[0] : null;
+        if (m0) jobs.push(pool.line(m0.i, m0.worstJ, b.d + 1, ms));
+        const [l1, l2] = await Promise.all(jobs);
+        b.line = l1 || null; b.lineFrom = bi;
+        if (m0) b.mmLine = l2 || null;
+      } catch (e) { b.line = b.line || null; }
+    }
+  }
+  // Worker side of the pool: one root cell / one principal line with this worker's own tables.
+  function makeCellWorker(st, mine, theirs, baseCtx) {
+    const memo = new Map(), supp = new Map(), rollMemo = new Map();
+    const mk = (deadline) => ({ ...baseCtx, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner });
+    return {
+      cell(i, j, d, deadline) {
+        const ctx = mk(deadline);
+        let v = 0;
+        for (const o of outcomes(st, mine[i], theirs[j], ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot)) v += o.p * afterTurnValue(o.st, d - 1, ctx);
+        return { v, open: ctx.open, cut: ctx.cut, sims: ctx.sims };
+      },
+      line(i, j, depth, ms) { return principalLineExact(st, mine[i], theirs[j], depth, mk(Date.now() + ms), 8); },
+    };
+  }
   // Line of play with both sides choosing their equilibrium move every turn (exact search, no habits).
   // Each turn: what both play, how likely (if mixed), the log, and the win chance before the turn.
   function principalLineExact(st, myJ, oppJ, depth, ctx, maxTurns) {
@@ -1621,6 +1757,6 @@ const S = (() => {
     const tot = n('me') + n('opp');
     return tot <= 2 ? 12 : tot <= 3 ? 8 : tot <= 4 ? 5 : 4;
   }
-  return { endgameExact, principalLineExact, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
+  return { endgameExact, endgameExactPar, makeCellWorker, principalLineExact, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
 })();
 // ==SOLVER END==

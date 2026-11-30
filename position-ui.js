@@ -159,10 +159,10 @@ async function pzRun() {
     res = await endgameExact(st, mine, theirs, ctx, 7 * 24 * 3600000, (d, a, n, ph, cells) => {
       const what = ph === 'root' ? `rešavam ovaj turn: ${cells} kombinacija izračunato` : ph === 'maximin' ? `proveravam siguran potez protiv svakog njegovog odgovora ${Math.round((a / n) * 100)}%` : ph === 'depth' ? 'gotovo' : `ocenjujem tvoje opcije ${Math.round((a / n) * 100)}%`;
       stat.textContent = `Računam ${size} (sve opcije obe strane): dubina ${d} turna · ${what} · ${((performance.now() - t0) / 1000).toFixed(0)} s${PZ.res && PZ.res.partial ? ` · rezultat ispod je sa dubine ${PZ.res.res.d}` : ''}`;
-    }, {}, reg, false, { maximin: true, untilFull: true, onDepth: (b) => { PZ.res = { ...base, res: b, partial: true, ms: Math.round(performance.now() - t0) }; pzRender(); } });
+    }, {}, reg, false, { maximin: true, untilFull: true, par: store.get('pz-par', '0') === '1', onDepth: (b) => { PZ.res = { ...base, res: b, partial: true, ms: Math.round(performance.now() - t0) }; pzRender(); } });
   } catch (e) { out.innerHTML = `<div class="panel"><p class="small bad">Greška: ${esc(String(e.message || e))}</p></div>`; }
   PZ.running = false; $('pz-go').disabled = false; $('pz-stop').style.display = 'none';
-  if (res) { PZ.res = { ...base, res, partial: false, ms: Math.round(performance.now() - t0) }; stat.textContent = ''; pzRender(); return; }
+  if (res) { PZ.res = { ...base, res, partial: false, ms: Math.round(performance.now() - t0) }; stat.textContent = res.par ? `Računato na ${res.par} jezgara (${((performance.now() - t0) / 1000).toFixed(1)} s).` : ''; pzRender(); return; }
   if (PZ.res && PZ.res.partial) { stat.textContent = `Zaustavljeno. Prikazan je rezultat sa dubine ${PZ.res.res.d} turna.`; pzRender(); }
   else if (!out.querySelector('.bad')) stat.textContent = 'Zaustavljeno pre prve dubine.';
 }
@@ -246,6 +246,7 @@ function wirePosition() {
   $('pz-blank').addEventListener('click', () => { PZ.mons = []; PZ.field = pzEmptyField(); PZ.label = ''; PZ.turn = 1; PZ.res = null; $('pz-out').innerHTML = ''; renderPosition(); });
   $('pz-go').addEventListener('click', pzRun);
   $('pz-stop').addEventListener('click', () => { PZ.stopped = true; solverWorkerStop(); });
+  const par = $('pz-par'); if (par) { par.checked = store.get('pz-par', '0') === '1'; par.addEventListener('change', () => store.set('pz-par', par.checked ? '1' : '0')); }
 }
 function alertSmall(t) { $('pz-out').innerHTML = `<div class="panel"><p class="small warn">${esc(t)}</p></div>`; }
 // open a replay position in the editor (from turn analysis / trainer)
