@@ -169,9 +169,10 @@ const S = (() => {
     if (inner && megaOpts.length === 2 && Object.values(st.mons).filter((x) => x.side === side && alive(x) && x.megaForm && !x.mega).length === 1) { megaOpts = [true]; prune('Mega se ne odlaže (unutar pretrage)'); }
     const foeBench = st.bench[foeSide].some((b) => alive(st.mons[b]));
     const prioBlockSide = foes.some((x) => alive(x) && PRIO_BLOCK_AB.includes(ab(x)));
+    let megaAtk = null;
     const immune = (mv, t, mega) => {
       if (!o.dmg) return false;
-      const r = o.dmg({ atk: { ...m, mega }, def: t, move: mv, spread: false, hh: false, st, defSide: foeSide });
+      const r = o.dmg({ atk: !!mega === !!m.mega ? m : (megaAtk || (megaAtk = { ...m, mega: true })), def: t, move: mv, spread: false, hh: false, st, defSide: foeSide });
       return !r || !r.pct;
     };
     const locked = choiceItem(m) && m.choiceLock && m.moves.some((x) => x.name === m.choiceLock) ? m.choiceLock : null;
@@ -414,7 +415,7 @@ const S = (() => {
     if (st.trLeft > 0) st.trLeft--;
     if (st.weather && st.weatherLeft != null) { st.weatherLeft--; if (st.weatherLeft <= 0) { if (log) log.push(`kraj: ${st.weather}`); st.weather = ''; st.weatherLeft = 0; } }
     if (st.terrain && st.terrainLeft != null) { st.terrainLeft--; if (st.terrainLeft <= 0) { if (log) log.push(`kraj: ${st.terrain} Terrain`); st.terrain = ''; st.terrainLeft = 0; } }
-    for (const k of Object.keys(st.mons)) { const mm = st.mons[k]; mm.protectedLast = !!prot[k]; mm.fakeOutOK = !!mm._entered; delete mm._entered; const lf = failed.has(k); if (lf || mm.lastFailed) mm.lastFailed = lf; }
+    for (const k of Object.keys(st.mons)) { const mm = st.mons[k]; mm.protectedLast = !!prot[k]; mm.fakeOutOK = !!mm._entered; if (mm._entered) mm._entered = false; const lf = failed.has(k); if (lf || mm.lastFailed) mm.lastFailed = lf; }
     st.turn = (st.turn || 0) + 1;
     return { st, log };
   }
