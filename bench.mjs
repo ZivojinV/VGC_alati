@@ -57,8 +57,10 @@ const mjL = S.jointActions(stL, 'me', oL), ojL = S.jointActions(stL, 'opp', oL);
 const ctxL = { dmg: dmgL, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: S.score(stL), win: true, Droot: 2, Eroot: 1, Dinner: 1 };
 
 // browser-like damage cache: string key per call (like makeDmg in calc-core.js)
+const { dmgCache } = new Function(fs.readFileSync('calc-core.js', 'utf8').replace(/^const C = .*$/m, '') + '\nreturn { dmgCache };')();
 function keyed(f) {
   if (!process.env.DMGKEY) return f;
+  if (process.env.DMGKEY === '2') return dmgCache(f);
   const cache = new Map();
   return (o) => { const { atk, def, move, spread, hh, st, defSide, crit, bpMult } = o; const sc = st.sides[defSide] || {}; const ab = atk.boosts || {}, db = def.boosts || {};
     const key = [atk.key, atk.mega, ab.atk | 0, ab.spa | 0, atk.status, atk.itemGone, def.key, def.mega, db.def | 0, db.spd | 0, def.itemGone, move.name, spread, hh, st.weather, st.terrain, sc.reflect > 0, sc.ls > 0, sc.veil > 0, !!crit, bpMult || 1, atk.item, atk.abOverride, def.item, def.abOverride].join('|');
