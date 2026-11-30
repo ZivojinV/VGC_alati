@@ -178,12 +178,13 @@ const S = (() => {
     const locked = choiceItem(m) && m.choiceLock && m.moves.some((x) => x.name === m.choiceLock) ? m.choiceLock : null;
     const enc = m.encore && m.moves.some((x) => x.name === m.encore.move) ? m.encore.move : null;
     const ally = activeMons(st, side)[1 - slot];
+    const anyImprison = foes.some((x) => alive(x) && x.imprison);
     for (const mv of m.moves) {
       if (locked && mv.name !== locked) { prune('Choice lock'); continue; }
       if (enc && mv.name !== enc) { prune('Encore'); continue; }
       if (m.taunt > 0 && mv.category === 'Status') { prune('Taunt'); continue; }
       if (m.disabled && m.disabled.move === mv.name) { prune('Disable'); continue; }
-      if (imprisoned(st, m, mv.name)) { prune('Imprison'); continue; }
+      if (anyImprison && imprisoned(st, m, mv.name)) { prune('Imprison'); continue; }
       if (mv.name === 'Fake Out' && !m.fakeOutOK) { prune('Fake Out posle prvog turna'); continue; }
       if (inner && PROTECTS.includes(mv.name) && m.protectedLast) { prune('dupli Protect zaredom (unutar pretrage)'); continue; }
       if (mv.name === 'Substitute' && (m.sub > 0 || m.hp <= 25)) { prune('Substitute ne može'); continue; }
@@ -313,16 +314,19 @@ const S = (() => {
       return p;
     };
     while (queue.length) {
-      queue.sort((x, y) => {
-        const o = (order[y.k] || 0) - (order[x.k] || 0);
+      // priority and speed can change during the turn (boosts, terrain, Mega), so they are recomputed each
+      // iteration, but once per queued move rather than in every comparison
+      for (const q of queue) { q.p = prio(q); q.s = speedOf(st, st.mons[q.k]); q.o = order[q.k] || 0; }
+      if (queue.length > 1) queue.sort((x, y) => {
+        const o = y.o - x.o;
         if (o) return o;
-        const d = prio(y) - prio(x);
+        const d = y.p - x.p;
         if (d) return d;
-        const sx = speedOf(st, st.mons[x.k]), sy = speedOf(st, st.mons[y.k]);
+        const sx = x.s, sy = y.s;
         if (sx === sy) return x.a.side === 'opp' ? -1 : 1; // tie: opponent first (pessimistic)
         return st.trLeft > 0 ? sx - sy : sy - sx;
       });
-      if (queue.length > 1 && !order[queue[0].k] && !order[queue[1].k] && queue[0].a.side !== queue[1].a.side && prio(queue[0]) === prio(queue[1]) && speedOf(st, st.mons[queue[0].k]) === speedOf(st, st.mons[queue[1].k])) {
+      if (queue.length > 1 && !queue[0].o && !queue[1].o && queue[0].a.side !== queue[1].a.side && queue[0].p === queue[1].p && queue[0].s === queue[1].s) {
         const meFirst = decide(0.5, `speed tie: ${st.mons[queue[0].a.side === 'me' ? queue[0].k : queue[1].k].name} prvi`, `speed tie: ${st.mons[queue[0].a.side === 'me' ? queue[1].k : queue[0].k].name} prvi`);
         if (meFirst !== (queue[0].a.side === 'me')) { const t0 = queue[0]; queue[0] = queue[1]; queue[1] = t0; }
         if (log) log.push(`speed tie: ${st.mons[queue[0].k].name} prvi`);
