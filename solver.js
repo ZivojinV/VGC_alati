@@ -1122,7 +1122,7 @@ const S = (() => {
   }
   // Memory caps for the tables (long Pozicija runs used to grow them until the browser tab ran out of memory
   // and crashed). Clearing a table only costs recomputation, never correctness.
-  const MEMCAP = { memo: 400000, roll: 250000, supp: 150000 };
+  const MEMCAP = { memo: 250000, roll: 150000, supp: 100000 };
   const NOMISS = new Set();
   function rollMiss(st, myJ, oppJ) {
     let miss = null;
