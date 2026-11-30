@@ -1066,30 +1066,57 @@ const S = (() => {
   // uses the attack that KOs, otherwise the one that does the most damage; Mega when available; no Protect)
   // and blend the result with the static evaluation. Catches races the HP-based score misjudges
   // (who is faster, who OHKOs whom, a field effect about to end, priority moves).
+  // Same choice as scoring every move action of monActions (same order, same filters), but without building the
+  // switch actions and with one damage call per action and target instead of two (rollouts call this a lot).
   function greedyJoint(st, side, ctx) {
-    const o = { dmg: ctx.dmg, predictSwitch: false };
     const foeSide = other(side);
+    const foes = activeMons(st, foeSide);
+    const foeSlots = [0, 1].filter((i) => alive(foes[i]));
+    const prioBlockSide = foes.some((x) => alive(x) && PRIO_BLOCK_AB.includes(ab(x)));
+    const anyImprison = foes.some((x) => alive(x) && x.imprison);
+    const foeKeys = st.active[foeSide];
     return [0, 1].map((slot) => {
       const k = st.active[side][slot]; if (!k || !alive(st.mons[k])) return null;
       const m = st.mons[k];
+      const megaOpts = st.sides[side].canMega && m.megaForm && !m.mega ? [false, true] : [false];
+      const locked = choiceItem(m) && m.choiceLock && m.moves.some((x) => x.name === m.choiceLock) ? m.choiceLock : null;
+      const enc = m.encore && m.moves.some((x) => x.name === m.encore.move) ? m.encore.move : null;
+      let megaAtk = null;
+      const atkOf = (mega) => (!!mega === !!m.mega ? m : (megaAtk || (megaAtk = { ...m, mega: true })));
+      const hit = (atk, t, mv, spread) => { const r = ctx.dmg({ atk, def: t, move: mv, spread, hh: false, st, defSide: foeSide }); return (r && r.pct) || 0; };
+      const scoreOf = (pct, t, mv) => (pct >= t.hp ? 1000 + (mv.priority || 0) * 10 + t.hp : pct);
       let best = null, bestS = -1;
-      for (const a of monActions(st, side, slot, o)) {
-        if (!a || a.kind !== 'move' || PROTECTS.includes(a.move)) continue;
-        const mv = m.moves.find((x) => x.name === a.move); if (!mv || mv.category === 'Status') continue;
-        const atk = a.mega && m.megaForm ? { ...m, mega: true } : m;
-        const foes = a.target != null ? [st.active[foeSide][a.target]] : st.active[foeSide];
-        let sc = 0;
-        for (const fk of foes) {
-          const t = fk && st.mons[fk]; if (!t || !alive(t)) continue;
-          const r = ctx.dmg({ atk, def: t, move: mv, spread: a.target == null && foes.length > 1, hh: false, st, defSide: foeSide });
-          const pct = (r && r.pct) || 0;
-          sc += pct >= t.hp ? 1000 + (mv.priority || 0) * 10 + t.hp : pct;
+      for (const mv of m.moves) {
+        if (mv.category === 'Status') continue;
+        if (locked && mv.name !== locked) continue;
+        if (enc && mv.name !== enc) continue;
+        if (m.disabled && m.disabled.move === mv.name) continue;
+        if (anyImprison && imprisoned(st, m, mv.name)) continue;
+        if (mv.name === 'Fake Out' && !m.fakeOutOK) continue;
+        if (ALLY_TARGET.includes(mv.name)) continue;
+        for (const mega of megaOpts) {
+          const atk = atkOf(mega);
+          if (FOE_T.includes(mv.target)) {
+            for (const t of foeSlots) {
+              const tm = foes[t];
+              if ((mv.priority || 0) > 0 && tSideBlocks(st, tm, prioBlockSide)) continue;
+              const pct = hit(atk, tm, mv, false);
+              if (!pct) continue;
+              let sc = scoreOf(pct, tm, mv);
+              if (mega) sc += 0.5;
+              if (sc > bestS) { bestS = sc; best = { kind: 'move', move: mv.name, target: t, mega }; }
+            }
+            continue;
+          }
+          if (SPREAD_T.includes(mv.target) && foeSlots.length && foeSlots.every((t) => !hit(atk, foes[t], mv, false))) continue;
+          let sc = 0;
+          for (const fk of foeKeys) { const t = fk && st.mons[fk]; if (!t || !alive(t)) continue; sc += scoreOf(hit(atk, t, mv, foeKeys.length > 1), t, mv); }
+          if (mega) sc += 0.5;
+          if (sc > bestS) { bestS = sc; best = { kind: 'move', move: mv.name, target: null, mega }; }
         }
-        if (a.mega) sc += 0.5;
-        if (sc > bestS) { bestS = sc; best = a; }
       }
       if (best) return best;
-      const any = monActions(st, side, slot, o).find((a) => a && a.kind === 'move');
+      const any = monActions(st, side, slot, { dmg: ctx.dmg, predictSwitch: false }).find((a) => a && a.kind === 'move');
       return any || null;
     });
   }
@@ -1101,7 +1128,7 @@ const S = (() => {
   }
   function rolloutVal(st0, ctx) {
     const key = stateKey(st0);
-    if (ctx.rollMemo && ctx.rollMemo.has(key)) return ctx.rollMemo.get(key);
+    if (ctx.rollMemo) { const hit = ctx.rollMemo.get(key); if (hit !== undefined) return hit; }
     let st = st0, v = null;
     for (let turn = 0; turn < 7; turn++) {
       // only the most likely course of the turn is needed: one simulation where every move hits (accuracy
