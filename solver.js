@@ -1513,7 +1513,7 @@ const S = (() => {
         for (const [i, j] of pairs) { const k = i * 4096 + j; if (!cache.has(k) && !seen.has(k)) { seen.add(k); miss.push([i, j]); } }
         if (!miss.length || cut) return;
         if (Date.now() > deadline) { cut = true; return; }
-        const res = await pool.cells(d, miss, deadline, (n) => { if (onProgress) onProgress(d, done + n, 0, phase || 'root'); });
+        const res = await pool.cells(d, miss, deadline, (n) => { if (!onProgress) return; if (!phase) onProgress(d, done + n, 0, 'root'); else if (phase === 'rows') onProgress(d, n, miss.length); });
         res.forEach((r, n) => { const [i, j] = miss[n]; cache.set(i * 4096 + j, r.v); if (r.open) open = true; if (r.cut) cut = true; sims += r.sims || 0; });
         done += miss.length;
       };

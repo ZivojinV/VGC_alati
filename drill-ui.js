@@ -502,11 +502,12 @@ function tpSubmit(timeout) {
   const secs = Math.min(TP.secs, Math.round((Date.now() - TP.t0) / 1000));
   const key = tpKey(TP.team);
   const prev = (DR.stats.tp || []).filter((h) => h.key === key).slice(-1)[0] || null;
-  const plan = planForTeam(TP.team.sets.map((s) => ({ species: s.species })));
+  const pm = planMatch(TP.team.sets.map((s) => ({ species: s.species })));
+  const plan = pm ? pm.plan : null;
   const norm = (txt) => String(txt || '').toLowerCase();
   const inTxt = (txt, n) => norm(txt).includes(norm(n).replace(/-mega.*$/, '').slice(0, 5));
   const planOk = plan ? { lead: lead.length && lead.every((n) => inTxt(plan.lead, n)), back: back.length && back.every((n) => inTxt(plan.back, n) || inTxt(plan.maybe, n)), never: [...lead, ...back].filter((n) => plan.never && inTxt(plan.never, n)) } : null;
-  TP.res = { lead, back, secs, timeout: !!timeout, prev, plan, planOk };
+  TP.res = { lead, back, secs, timeout: !!timeout, prev, plan, planOk, pm };
   DR.stats.tp = [...(DR.stats.tp || []), { key, d: new Date().toISOString().slice(0, 10), lead, back, secs, plan: plan ? plan.name : '' }].slice(-300);
   drSave();
   tpRender();
@@ -547,7 +548,7 @@ function tpRender() {
   let fb = '';
   if (TP.done) {
     const r = TP.res;
-    const planHtml = r.plan ? `<div class="card"><b>Tvoj plan: ${esc(r.plan.name)}</b><div class="small"><span class="pill">Lead</span> ${esc(r.plan.lead || '—')} <span class="pill">Pozadi</span> ${esc(r.plan.back || '—')}${r.plan.never ? ` <span class="pill">Ne nosi</span> ${esc(r.plan.never)}` : ''}</div>${r.plan.why ? `<div class="small" style="margin-top:4px">${esc(r.plan.why)}</div>` : ''}
+    const planHtml = r.plan ? `<div class="card"><b>Tvoj plan: ${esc(r.plan.name)}</b><div class="small muted">poklapa se: ${esc(r.pm.matched.join(', '))}${r.pm.missing.length ? ` · u planu, a nema ih u ovom timu: <span class="warn">${esc(r.pm.missing.join(', '))}</span>` : ''}</div><div class="small"><span class="pill">Lead</span> ${esc(r.plan.lead || '—')} <span class="pill">Pozadi</span> ${esc(r.plan.back || '—')}${r.plan.never ? ` <span class="pill">Ne nosi</span> ${esc(r.plan.never)}` : ''}</div>${r.plan.why ? `<div class="small" style="margin-top:4px">${esc(r.plan.why)}</div>` : ''}
       <div class="small" style="margin-top:4px">${r.planOk.lead ? '<span class="good">Lead po planu.</span>' : '<span class="warn">Lead nije po planu.</span>'} ${r.planOk.back ? '<span class="good">Pozadi po planu.</span>' : '<span class="warn">Pozadi nije po planu.</span>'}${r.planOk.never.length ? ` <span class="bad">Doneo si ${esc(r.planOk.never.join(', '))} (plan: ne nosi).</span>` : ''}</div></div>`
       : `<div class="card"><b>Nemaš plan za ovaj tim.</b> <span class="small muted">Plan se bira automatski kad se bar 2 ključna Pokemona poklope.</span><div class="row" style="margin-top:6px"><button id="tp-saveplan" class="primary">Sačuvaj ovaj izbor kao plan</button><span class="small muted" id="tp-planmsg">Posle ga dopuni u tabu Planovi (zašto, na šta paziti, calcovi).</span></div></div>`;
     const flags = (() => { try { return L.teamFlags(TP.infos.filter((x) => x.info.ok).map((x) => flagShape(x.info))); } catch { return []; } })();
@@ -557,7 +558,8 @@ function tpRender() {
       <div class="card" style="margin-top:10px"><b>Brzina</b> <span class="small muted">(njegov raspon 0–32 SP sa naturom sa sheeta; tvoji sa tvojim spreadom, bez Tailwinda/vremena)</span>
         <table style="margin-top:4px"><thead><tr><th>On</th><th>Speed</th><th>Tvoji brži uvek</th><th>Zavisi od spreada</th><th>Tvoji sporiji uvek</th></tr></thead><tbody>${tpSpeedRows()}</tbody></table></div>
       ${flags.length ? `<div class="card" style="margin-top:10px"><b>Njegov tim</b><ul class="small" style="margin:4px 0 0;padding-left:18px">${flags.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-      ${TP.team.sets.some((s) => s.guessed) ? '<p class="small muted">Itemi i moveovi su iz meta setova (replay daje samo vrste).</p>' : ''}`;
+      ${TP.team.sets.some((s) => s.guessed) ? '<p class="small muted">Itemi i moveovi su iz meta setova (replay daje samo vrste).</p>' : ''}
+      ${dgHtml('dg-tp', { title: 'Ne slažem se', sub: 'pogrešan plan, brzina, tim ili nešto drugo; tako popravljamo dril', move: 'Šta bi ti leadovao / doneo', why: 'Šta je pogrešno' })}`;
   }
   el.innerHTML = `<div class="row"><b>${esc(TP.team.name)}</b><span class="small muted">${esc(TP.team.src)}</span><span style="margin-left:auto;font-size:20px;font-weight:650" class="num"><span id="tp-timer">${TP.done ? '' : TP.secs + ' s'}</span></span></div>
     <div class="cards" style="margin-top:8px">${oppCards}</div>
@@ -567,6 +569,7 @@ function tpRender() {
       <label class="small">Vreme <select id="tp-secs">${[45, 60, 90, 120].map((v) => `<option${v === TP.secs ? ' selected' : ''}>${v}</option>`).join('')}</select> s</label></div>${fb}
     <details style="margin-top:10px"><summary class="small">Timovi za vežbu (${tpAllTeams().length})</summary>${tpPasteBox()}</details>`;
   tpWirePaste();
+  if (TP.done && $('dg-tp')) dgWire('dg-tp', { where: 'dril-tp', game: `Team preview: ${TP.team.name}`, turn: 0, side: 'mine', solverBest: TP.res.plan ? `plan ${TP.res.plan.name}` : 'bez plana', position: { tim: TP.team.sets.map((x) => x.species).join(', '), lead: TP.res.lead, pozadi: TP.res.back, plan: TP.res.plan ? TP.res.plan.name : null } });
   drStats();
 }
 function tpPasteBox() {

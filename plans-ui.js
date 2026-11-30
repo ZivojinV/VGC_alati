@@ -105,16 +105,22 @@ async function plPrint() {
   renderPlans();
 }
 // plan for a pasted OTS team: the one with most key Pokemon in common
-function planForTeam(sets) {
-  const names = sets.map((s) => (s.species || '').toLowerCase());
-  let best = null, bestN = 0;
+// Plan that fits a team: most of the plan's key Pokemon must be on it (at least 2, and at least 60% of the
+// plan's list), so a plan for another archetype that only shares one or two common Pokemon is not offered.
+function planMatch(sets) {
+  const names = sets.map((s) => (s.species || '').toLowerCase().trim()).filter(Boolean);
+  const hit = (k) => names.some((nm) => nm === k || nm.startsWith(k + '-') || k.startsWith(nm + '-') || nm.includes(k) && k.length >= 4);
+  let best = null;
   for (const p of PL.list.filter(plVisible)) {
     const keys = (p.keyMons || '').toLowerCase().split(/[,;/]+/).map((x) => x.trim()).filter(Boolean);
-    const n = keys.filter((k) => names.some((nm) => nm.includes(k) || k.includes(nm))).length;
-    if (n > bestN) { best = p; bestN = n; }
+    if (!keys.length) continue;
+    const matched = keys.filter(hit), missing = keys.filter((k) => !hit(k));
+    const ok = matched.length >= 2 && matched.length >= Math.ceil(0.6 * keys.length);
+    if (ok && (!best || matched.length > best.matched.length)) best = { plan: p, matched, missing };
   }
-  return bestN >= 2 ? best : null;
+  return best;
 }
+function planForTeam(sets) { const m = planMatch(sets); return m ? m.plan : null; }
 function wirePlans() {
   $('p-new').addEventListener('click', () => { PL.editing = { id: '', name: '' }; renderPlans(); });
   $('p-filter').addEventListener('input', (e) => { PL.filter = e.target.value; renderPlans(); });
