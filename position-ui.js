@@ -228,7 +228,22 @@ function pzRender() {
     <table style="margin-top:10px"><thead><tr><th>#</th><th>Tvoja opcija</th><th title="Najgori slučaj protiv svakog njegovog poteza ovaj turn">Garantovano</th><th title="Protiv njegove ravnotežne igre">vs najbolja igra</th><th title="Sa njegovim navikama">sa navikama</th></tr></thead>
     <tbody>${rows.slice(0, 15).map((r, n) => `<tr><td>${n + 1}</td><td>${desc('me', mine[r.i])}</td><td class="dmg">${r.mm ? (r.mm.bound ? '≤ ' : '') + pctTxt(r.mm.worst) : '<span class="muted">–</span>'}</td><td class="small">${pctTxt(r.vsEq)}</td><td class="small">${pctTxt(r.exp)}</td></tr>`).join('')}</tbody></table>
     <p class="small muted">"Garantovano" je izračunato za najjače kandidate (do 8); "≤" znači da je provera stala čim je bilo jasno da taj potez ne može da bude sigurniji od najboljeg. Pretraga: sve opcije obe strane na svakom turnu.</p>
+    <div class="row" style="margin-top:8px"><button id="pz-saveres">Sačuvaj analizu trajno</button><span class="small muted" id="pz-saveres-msg">u bazu aplikacije, da je posle zajedno pogledamo</span></div>
     ${dgHtml('dg-pz')}</div>`;
+  $('pz-saveres').onclick = async () => {
+    const msg = $('pz-saveres-msg');
+    const lineTxt = (ls) => (ls || []).map((l) => (l.end ? { kraj: l.end } : l.cut ? { cut: true } : { ti: l.me, on: l.opp, sansa: l.value, log: l.log, mixTi: l.mixMe, mixOn: l.mixOpp }));
+    const doc = { when: new Date().toISOString(), label: z.posSnap.label || 'ručna pozicija', turn: z.posSnap.turn || 1, size: z.size, d: res.d, full: !!res.full, partial: !!z.partial, value: res.value, sec: Math.round(z.ms / 1000), sims: res.sims || 0, par: res.par || 0,
+      safe: safe ? { potez: S.describe(st, 'me', mine[safe.i]), garantovano: safe.worst, najgoriOdgovor: S.describe(st, 'opp', theirs[safe.worstJ]), protiv: safe.per.map(([j, x]) => [S.describe(st, 'opp', theirs[j]), x]) } : null,
+      ravnotezaOn: eqRep.map((x) => [S.describe(st, 'opp', theirs[x.j]), x.w]),
+      opcije: rows.slice(0, 15).map((r) => ({ potez: S.describe(st, 'me', mine[r.i]), garantovano: r.mm ? r.mm.worst : null, granica: !!(r.mm && r.mm.bound), vsRavnoteza: r.vsEq, saNavikama: r.exp })),
+      linijaSigurna: lineTxt(res.mmLine), linijaRavnoteza: lineTxt(res.line), pozicija: z.posSnap };
+    const id = doc.when.replace(/[^0-9]/g, '').slice(0, 14) + '-' + String(doc.label).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 30) + '-t' + doc.turn;
+    try { const loc = JSON.parse(store.get('pz-saved', '[]')) || []; loc.push(doc); store.set('pz-saved', JSON.stringify(loc.slice(-30))); } catch { /* full */ }
+    const db = await dgDb();
+    if (db) { try { await db.doc('analyses/' + id).set(doc); msg.textContent = 'Sačuvano. Reci mi "pogledaj sačuvane analize".'; } catch (e) { msg.textContent = 'Sačuvano samo u ovom browseru.'; } }
+    else msg.textContent = 'Sačuvano samo u ovom browseru.';
+  };
   dgWire('dg-pz', { where: 'pozicija', game: z.posSnap.label || 'ručna pozicija', turn: z.posSnap.turn || 1, side: 'me', solverBest: safe ? S.describe(st, 'me', mine[safe.i]) : S.describe(st, 'me', mine[rows[0].i]), solverVal: `${safe ? 'garantovano ' + pctTxt(safe.worst) + ' · ' : ''}ravnoteža ${pctTxt(v)} · dubina ${res.d}`, position: z.posSnap });
 }
 function wirePosition() {
