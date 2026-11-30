@@ -366,6 +366,7 @@ function drRender() {
     ? `<div class="row" style="margin-top:10px"><input type="number" id="dr-in" style="width:110px" ${DR.done ? 'disabled' : ''} value="${DR.done ? esc(q.given) : ''}" placeholder="${q.kind === 'est' ? '%' : 'broj'}"><button class="primary" id="dr-ok" ${DR.done ? 'disabled' : ''}>Proveri</button></div>`
     : `<div class="row" style="margin-top:10px">${q.buttons.map(([v, t], k) => `<button data-ans="${v}" class="${DR.done && v === q.answer ? 'primary' : ''}" ${DR.done ? 'disabled' : ''}>${k + 1}. ${esc(t)}</button>`).join('')}</div>`;
   const fb = DR.done ? `<div class="card" style="margin-top:10px;border-color:${q.ok ? 'var(--ko1)' : q.near ? 'var(--ko2)' : 'var(--bad)'}"><b class="${q.ok ? 'good' : q.near ? 'warn' : 'bad'}">${q.ok ? 'Tačno.' : q.near ? 'Blizu.' : 'Netačno.'}</b> ${q.ok ? '' : 'Tačno: <b>' + esc(drAnsTxt(q)) + '</b>. '}<div style="margin-top:4px">${q.explain()}</div></div>` : '';
+  if (DR.done && !q.dg) q.dg = { game: `Dril: ${q.title}`, solverBest: drAnsTxt(q), scn: { pitanje: String(q.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), odgovor: q.given } };
   const dgBox = DR.done && q.dg ? dgHtml('dg-dr', { title: 'Ne slažem se sa ovim brojem', sub: 'npr. tvoj calc daje drugačije; tako nalazimo greške u modelu', move: 'Tvoj rezultat (npr. 46–55%)', why: 'Gde si računao i šta je drugačije (teren, spread, boost, spread protivnika…)' }) : '';
   el.innerHTML = `<div class="small muted">${esc(q.title)}</div><div style="margin-top:4px">${q.text}</div>${ansUi}${fb}${dgBox}
     <div class="row" style="margin-top:10px"><button id="dr-next" class="${DR.done ? 'primary' : ''}">Sledeće (N)</button><span class="small muted">Tastatura: 1/2/3 za odgovor, Enter za broj, N za sledeće.</span></div>`;
@@ -660,12 +661,13 @@ function drHpQ() {
     const lo = drMaxHp(e.info, { hp: 0 }), hi = drMaxHp(e.info, { hp: 32 });
     for (let max = lo; max <= hi; max++) {
       const c = Math.max(1, Math.floor(max / 16)) * turns;
-      for (let h = 1; h <= max; h++) if (drShownPct(h, max) === shown) { if (h <= c) die++; else live++; }
+      // the shown % can be rounded up, down or to nearest (Showdown vs the game), so anything within ±1% fits
+      for (let h = 1; h <= max; h++) { const pc = (100 * h) / max; if (pc > shown - 1 && pc < shown + 1) { if (h <= c) die++; else live++; } }
     }
     const answer = live === 0 ? 'die' : die === 0 ? 'live' : 'dep';
     return { kind: 'co', key: 'hp|' + e.form, title: 'Njegov HP u %', input: false, answer, buttons: [['die', 'Pada'], ['live', 'Preživi'], ['dep', 'Ne može se znati']],
       text: `Njegov <b>${esc(e.info.species.name)}</b> ${typeChips(e.info.species.types)} je na <b>${shown}%</b>. Sand traje još ${turns === 1 ? 'ovaj turn' : turns + ' turna'} i on ne napada ništa drugo. Da li pada od sanda ${turns === 1 ? 'na kraju turna' : `do kraja ${turns}. turna`}?`,
-      explain: () => `Max HP mu je ${lo}–${hi} (0–32 SP u HP), sand ${Math.floor(lo / 16)}–${Math.floor(hi / 16)} HP po turnu (≈${(100 * Math.floor(lo / 16) / lo).toFixed(1)}–6.25%). Prikaz ${shown}% znači stvarno između ${shown - 1}% i ${shown}% (zaokružuje se naviše). ${turns} × sand ≈ ${(turns * 6.25).toFixed(1)}% → ${answer === 'die' ? 'pada u svakom slučaju' : answer === 'live' ? 'preživi u svakom slučaju' : `zavisi od tačnog HP-a (pada u ${Math.round((100 * die) / (die + live))}% mogućih slučajeva)`}. Pravilo: 1 turn ≤5% pada, 6% zavisi, ≥7% preživi; 2 turna ≤11%; 3 turna ≤17%.` };
+      explain: () => `Max HP mu je ${lo}–${hi} (0–32 SP u HP), sand ${Math.floor(lo / 16)}–${Math.floor(hi / 16)} HP po turnu (≈${(100 * Math.floor(lo / 16) / lo).toFixed(1)}–6.25%). Prikaz ${shown}% znači stvarno između ${shown - 1}% i ${shown + 1}% (Showdown i igra zaokružuju različito). ${turns} × sand ≈ ${(turns * 6.25).toFixed(1)}% → ${answer === 'die' ? 'pada u svakom slučaju' : answer === 'live' ? 'preživi u svakom slučaju' : `zavisi od tačnog HP-a (pada u ${Math.round((100 * die) / (die + live))}% mogućih slučajeva)`}. Pravilo: 1 turn: ≤5% pada, 6–7% zavisi, ≥8% preživi; 2 turna: ≤10% pada, 11–13% zavisi, ≥14% preživi; 3 turna: ≤16% pada, 17–19% zavisi, ≥20% preživi.` };
   }
   // HP <-> % for your own Pokemon
   const e = drPick(mine, (x) => 'pct|' + x.form);
