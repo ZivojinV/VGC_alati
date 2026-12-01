@@ -7,6 +7,13 @@ const PZ_VOL = ['taunt', 'encore', 'disabled', 'perish', 'sub', 'trap', 'seed', 
 const PZ_STATUS = ['', 'par', 'brn', 'psn', 'tox', 'slp', 'frz'];
 const PZ_BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe'];
 function pzEmptyField() { return { weather: '', weatherLeft: 5, terrain: '', terrainLeft: 5, trLeft: 0, sides: { me: { tailwind: 0, reflect: 0, ls: 0, veil: 0, canMega: true }, opp: { tailwind: 0, reflect: 0, ls: 0, veil: 0, canMega: true } } }; }
+const PZ_NATURES = ['Hardy', 'Adamant', 'Jolly', 'Brave', 'Modest', 'Timid', 'Quiet', 'Bold', 'Impish', 'Calm', 'Careful', 'Relaxed', 'Sassy', 'Lonely', 'Naughty', 'Mild', 'Rash', 'Hasty', 'Naive', 'Lax', 'Gentle'];
+function pzMainAttack(info) {
+  let ph = 0, sp = 0;
+  for (const m of info.moves || []) { const d = Dex.moves.get(m); if (!d || !d.exists || d.category === 'Status' || d.name === 'Fake Out') continue; if (d.category === 'Physical') ph++; else sp++; }
+  if (ph !== sp) return ph > sp ? 'atk' : 'spa';
+  return info.species.baseStats.atk >= info.species.baseStats.spa ? 'atk' : 'spa';
+}
 function pzSpFor(set, side, info) { return set.sp && L.spTotal(set.sp) > 0 ? { ...set.sp } : L.assumeSp(set, 'popular', info.cats); }
 function pzEntry(set, side, pos, extra) {
   const info = infoFor(set, false);
@@ -92,6 +99,11 @@ function pzMonCard(e) {
       <label>Mesto <select data-f="pos" data-id="${e.id}">${[['a', 'teren A'], ['b', 'teren B'], ['bench', 'pozadi'], ['out', 'pao']].map(([v, t]) => `<option value="${v}"${e.pos === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>HP % <input type="number" min="0" max="100" step="1" value="${Math.round(e.hp)}" data-f="hp" data-id="${e.id}" style="width:64px"></label>
       <label>Status <select data-f="status" data-id="${e.id}">${PZ_STATUS.map((s) => `<option value="${s}"${e.status === s ? ' selected' : ''}>${s || '—'}</option>`).join('')}</select></label>
+    </div>
+    <div class="row small" style="margin-top:4px">
+      <label title="Stat Points: HP / Atk / Def / SpA / SpD / Spe (zbir do 66, po statu do 32)">Spread <input type="text" value="${['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k) => e.sp[k] || 0).join('/')}" data-f="spread" data-id="${e.id}" style="width:120px"></label>
+      <label>Natura <select data-f="nature" data-id="${e.id}">${PZ_NATURES.map((n) => `<option${(e.set.nature || 'Hardy') === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${e.side === 'opp' ? `<button class="ghost small" data-preset="max" data-id="${e.id}" title="32 u glavni napadni stat i u Speed, ostatak HP">max napad</button><button class="ghost small" data-preset="bulky" data-id="${e.id}" title="32 HP, 17 Def, 17 SpD">bulky</button>` : ''}
     </div>
     <div class="row small" style="margin-top:4px">${bInputs}</div>
     <div class="row small" style="margin-top:4px">
@@ -215,6 +227,7 @@ function pzRender() {
   const bestPractical = rows.slice().sort((a, b) => b.exp - a.exp)[0];
   $('pz-out').innerHTML = `<div class="panel" style="border-color:${(g != null ? g : v) >= 0.8 ? 'var(--ko1)' : v <= 0.2 ? 'var(--bad)' : 'var(--line)'}">
     <h2>${esc(verdict)}</h2>
+    <p class="small" style="margin:0 0 4px">Protivnik u ovoj analizi (šteta zavisi od ovoga): ${(z.posSnap.mons || []).filter((e) => e.side === 'opp' && e.pos !== 'out').map((e) => `<b>${esc(e.set.species)}</b> ${esc(e.set.nature || '')} ${['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k) => (e.sp || {})[k] || 0).join('/')}`).join(' · ')} <span class="muted">(HP/Atk/Def/SpA/SpD/Spe; menja se u kartici Pokemona)</span></p>
     <p class="small muted" style="margin:0 0 8px">${z.size} · ${depthTxt} · ${(z.ms / 1000).toFixed(0)} s · ${res.sims || 0} simulacija</p>
     ${safe ? `<div class="card"><b>1) Siguran potez: ${desc('me', mine[safe.i])}</b> <span class="small muted">(najbolji i kad on zna šta igraš)</span>
       <div class="small">Garantuje najmanje <b>${pctTxt(safe.worst)}</b> šta god on odigrao ovaj turn (posle toga obe strane igraju najbolje). Najgori odgovor za tebe: ${desc('opp', theirs[safe.worstJ])}.</div>
@@ -262,6 +275,13 @@ function wirePosition() {
     const e = t.dataset.id && find(t.dataset.id); if (!e) return;
     const f = t.dataset.f;
     if (f === 'boost') { e.boosts[t.dataset.k] = +t.value; if (!e.boosts[t.dataset.k]) delete e.boosts[t.dataset.k]; return; }
+    if (f === 'spread') {
+      const v = t.value.split(/[^0-9]+/).filter((x) => x !== '').map(Number);
+      if (v.length === 6) { const sp = {}; ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].forEach((k, n) => { const x = Math.max(0, Math.min(32, v[n] || 0)); if (x) sp[k] = x; }); if (L.spTotal(sp) <= 66) e.sp = sp; else alertSmall('Zbir SP je veći od 66.'); }
+      else alertSmall('Upiši 6 brojeva: HP/Atk/Def/SpA/SpD/Spe.');
+      renderPosition(); return;
+    }
+    if (f === 'nature') { e.set = { ...e.set, nature: t.value }; renderPosition(); return; }
     if (t.type === 'checkbox') e[f] = t.checked; else if (f === 'hp') e.hp = Math.max(0, Math.min(100, +t.value || 0)); else e[f] = t.value;
     if (f === 'pos' && t.value === 'out') e.hp = 0;
     if (f === 'pos' && t.value !== 'out' && !e.hp) e.hp = 100;
@@ -270,6 +290,14 @@ function wirePosition() {
   });
   ed.addEventListener('click', (ev) => {
     const d = ev.target.closest('[data-del]'); if (d) { PZ.mons = PZ.mons.filter((e) => e.id !== +d.dataset.del); renderPosition(); return; }
+    const pr = ev.target.closest('[data-preset]');
+    if (pr) {
+      const e = find(pr.dataset.id); if (!e) return;
+      const info = infoFor(e.set, e.megaNow);
+      if (pr.dataset.preset === 'bulky') e.sp = { hp: 32, def: 17, spd: 17 };
+      else { const main = info.ok ? pzMainAttack(info) : 'atk'; e.sp = { [main]: 32, spe: 32, hp: 2 }; }
+      renderPosition(); return;
+    }
     const um = ev.target.closest('[data-unmega]'); if (um) { const e = find(um.dataset.unmega); if (e) { e.megaNow = false; PZ.field.sides[e.side].canMega = true; } renderPosition(); return; }
     const a = ev.target.closest('[data-add]');
     if (a) {

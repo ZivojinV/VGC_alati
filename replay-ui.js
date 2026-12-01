@@ -323,8 +323,9 @@ function inferSpreads(rows) {
     const sp = {}; const txt = [];
     for (const [stat, lists] of Object.entries(b.atk)) {
       const vals = inter(lists).sort((x, y) => x - y);
-      sp[stat] = vals[Math.floor((vals.length - 1) / 2)];
-      txt.push(`${stat === 'atk' ? 'Atk' : 'SpA'} ${vals[0] === vals[vals.length - 1] ? vals[0] : vals[0] + '–' + vals[vals.length - 1]}`);
+      // the strongest value that still fits the damage seen (pessimistic for you: his hits are never underestimated)
+      sp[stat] = vals[vals.length - 1];
+      txt.push(`${stat === 'atk' ? 'Atk' : 'SpA'} ${vals[0] === vals[vals.length - 1] ? vals[0] : vals[0] + '–' + vals[vals.length - 1] + ' (uzeto ' + vals[vals.length - 1] + ')'}`);
     }
     for (const [stat, lists] of Object.entries(b.bulk)) {
       const combos = inter(lists).map((c) => c.split('/').map(Number)).sort((x, y) => x[0] + x[1] - y[0] - y[1]);
