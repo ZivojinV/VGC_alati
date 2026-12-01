@@ -8,13 +8,10 @@ Kako Claude analizira (od 2026-11-20, tvoj zahtev): ne "šta se desilo pa šta j
 - Kad si u dobroj poziciji, opustiš se i prestaneš da razmišljaš ("ovo je dobijeno"). Isto kad lead izgleda dobro.
 - Leadove ponekad odigraš bez dovoljno razmišljanja (vs cakoi01 G2).
 - Ne znaš sve calcove napamet (30 sekundi po turnu); često dođeš do dobrog poteza i bez punog razloga — "pravi potez iz pogrešnog razloga" (vs cakoi01 G3 T4).
-- **Uživo (Stuttgart, 2026-11-28):** nisi "zaključan" kao kod kuće. Team sheet dobiješ kad se ekran otvori i imaš oko minut; nema vremena da se plan smisli na licu mesta. Lošije odluke posle dobrog prvog turna.
 
 ## Ponavljajući obrasci (iz više partija)
 - **Mega se troši na Tyranitara pa Salamence ostaje bez Mege** (racka T6, cakoi01 G2 T2). Pre prve Mege u partiji odluči koja Mega ti treba za ovaj matchup.
 - **Rillaboom switch briše Psychic Terrain** (policho98 G3 T1, cakoi01 G2 T2, G3 T1, G3 T4): istog turna Expanding Force postaje single-target bez bonusa, a priority (Fake Out, Accelerock, Grassy Glide) opet radi. Kad je Rillaboom pozadi, Expanding Force na switch turnu nije pouzdan.
-- **Salamence (Intimidate) ulazi u Defiant Kingambita** (pechugadepollico G2 T3 i T5, lawrence123 G3 T4): svaki put Kingambit neto +1, a u lawrence123 G3 je +1 Kowtow Cleave odmah ubio Salamencea sa punim HP-om. Dok je Kingambit na terenu, Salamence ulazi samo posle KO-a ili kad je Kingambitov +1 nebitan.
-- **Milotic ostaje kod kuće protiv Intimidate leada** (Stuttgart R3 G2: Incineroar lead; SeeYouAtLAIC: Salamence u njihovih 6). Ako protivnik ima Intimidate i verovatno ga leaduje, Milotic sa Competitive je kandidat za bring.
 
 ## Obrasci razmišljanja (tvoji principi, potvrđeni u analizi)
 - Kad su oba protivnička Pokemona u tvom double-KO dometu, a ti si brži, prvo proveri koje opcije protivnik realno ima: Protect (da li je već iskorišćen, da li ga uopšte ima na OTS-u), Protect + switch, ili namerno žrtvovanje Pokemona za free switch. Dupli switch se očekuje tek kad su ostale opcije loše; tada kazni ono što ulazi, a ne prazne slotove. (vs SeeYouAtLAIC, T2)
@@ -26,38 +23,10 @@ Kako Claude analizira (od 2026-11-20, tvoj zahtev): ne "šta se desilo pa šta j
 - Pravilo igre: Protect ne uspeva ako posle tebe niko ne igra. Neuspeli Protect ne računa se kao uzastopni. (vs ovm baby, T7)
 - **Terrain war:** switchevi idu po brzini Pokemona koji izlazi; teren postavljen poslednji ostaje. (vs cakoi01 G1 T1)
 - **Kontrola vremena protiv Froslass:** vratiti sand je vredno rizika — Blizzard van snowa ima 70% preciznosti, a Aurora Veil traži snow. (vs cakoi01 G2 T5, G3 T2)
-- **Pokemon koji padne = besplatan ulaz.** Nekad je bolje pustiti Pokemona da primi udarac i padne nego preventivno switchovati: zamena posle KO-a ulazi bez štete (Indeedee bi preventivno pao od Wood Hammera, ovako ulazi besplatno i najbrži je). (vs cakoi01 G3 T2; ponovo lawrence123 G3 T4: Indeedee na 18% zaključan u Expanding Force protiv dva Dark tipa je fodder, ne vredi Salamencea)
-- **Psychic Terrain i dupli Protect:** kad je poslednji turn terena, a tvoj Indeedee je zaključan u napad, protivnikov dupli Protect "pojede" teren i sledeći turn Sucker Punch/Fake Out opet rade. Računaj na to pre nego što ostaneš bez ostalih opcija. (vs lawrence123 G3 T5, tvoja ocena, solver je potvrdio)
+- **Pokemon koji padne = besplatan ulaz.** Nekad je bolje pustiti Pokemona da primi udarac i padne nego preventivno switchovati: zamena posle KO-a ulazi bez štete (Indeedee bi preventivno pao od Wood Hammera, ovako ulazi besplatno i najbrži je). (vs cakoi01 G3 T2)
 - Intimidate pali protivnički White Herb (Unburden Sneasler postaje najbrži); to je cena Intimidate-a protiv WH Sneaslera i svestan si je. (vs cakoi01 G2 T3)
 - Najopasniju metu ubij i kad je na 8%: Unburden Sneasler na niskom HP-u je i dalje najbrži i najopasniji. (vs cakoi01 G2 T6, tvoja ocena)
 - **Sneasler 170 Spe je namerno:** tačno 1 iznad max speed Jolly Garchompa (169). Mirror Sneasler vs Sneasler nije bitan za brzinu: ne mogu jedan drugom da urade ni neutralnu štetu, pa bi SP u Speed bili bačeni.
-- **Low Kick i veličina:** Low Kick/Grass Knot gledaju samo težinu vrste iz Pokédexa; mali (teeny) Pokemon prima isto. Tvoji: Tyranitar i Mega Tyranitar 120 BP, Salamence i Milotic 100 BP, Excadrill, Sneasler i Indeedee 60 BP.
-- **Treći game u setu: ponavljanje nije greška samo po sebi, odlučuje cena.** Nivoi razmišljanja ("on misli da ja mislim…") su krug bez kraja, pa je to u suštini 50/50 i ponavljanje je legitiman izbor (tvoja ocena, R5 G3). Pre G3 uporedi: šta gubim ako ponovim, a on se prilagodi, i šta gubim ako promenim, a on ostane isti? Kad je jedna greška kobna, a druga jeftina, igraj protiv kobne. U R5 G3 cena ponavljanja je bila cela partija (Rillaboom → Mawile + Trick Room), pa vredi proveriti da li je postojala opcija sa manjim rizikom. (Stuttgart R5 G3)
-- **Mega Tyranitar kao "drugi Sand Stream":** switchevi idu pre Mega Evolucije u istom turnu, a Mega Tyranitar pri Mega Evoluciji ponovo aktivira Sand Stream. Ako Pelipper (Drizzle) ulazi, Mega tog turna vraća sand. Dok Mega nije potrošena, to je tvoj odgovor na weather war. (Stuttgart R3 G3, tvoja ocena)
-- **Kad protivnik može da ignoriše jednog tvog Pokemona i dupla drugog, Protect na "pretnji" nije siguran potez.** Zaštiti onog koga realno dupla, ili ga izvuci u Pokemona koji to prima. (Stuttgart R1 G3, tvoja ocena)
-
----
-
-## 2026-11-28 — turnir u Stuttgartu (uživo, 1-4, drop posle R5)
-Lekcije za sledeći turnir (detalji u `euic-2027-plan.md`): slušalice, pisani planovi za matchupe pre turnira, beleške u meču (brzina + šteta), speed tierovi napamet.
-- **R1 (poraz 1-2)**, loš matchup: Grassy Terrain, Raichu, Soundproof Kommo-o. G1 pobeda (on igrao defanzivno, čudni switchevi). G2 poraz. G3 tesan poraz; **ključni turn (tvoja ocena):** napao si Indeedeejem i Protect-ovao Excadrilla; on je ignorisao Excadrilla i duplirao Indeedee. Bolje: Indeedee → Salamence + napad Excadrillom (ili i dalje Protect Excadrill, ali uz switch Indeedee → Salamence). To bi dobilo partiju. Protivnik: "najbolji prvi rund koji je imao".
-- **R2 (poraz):** promašen Draco Meteor i dupli promašaj Rock Slide-a, ali tvoja ocena: nisi igrao dobro i nisi bio zaključan; zaslužen poraz.
-- **R3 (poraz 1-2):** G1 dobijen default-om (njegova greška na team sheetu). G2: očekivao si Incineroar lead, ali si odlučio da ne igraš na to i nisi doneo Milotica (Competitive); on je leadovao Incineroar + Farigiraf. Tvoja ocena: bring greška + nisi bio zaključan. G3: propuštena pobeda: zaboravio si da možeš da megaš Tyranitara i tako vratiš sand protiv Pelippera koji je verovatno ulazio (rain je odlučio partiju).
-- **R4 (pobeda 2-1):** sand mirror, protivnik retko Protect. G2 izgubljen, G3 skoro izgubljen; tvoja ocena: igrao si "glupo".
-- **R5 (poraz 1-2):** Trick Room, igrač (verovatno iz Japana); dobar, ravan set. G1: dobar T1, pa se raspalo. G2 pobeda grindom (i malo sreće). G3 (tvoja ocena: "underthought", nisi bio u partiji kao u R1): on lead Rillaboom + Farigiraf, ti isti lead sva tri gamea (Tyranitar + Excadrill) i isti T1 kao u G1 i G2: switch u Indeedee + Knock Off u Rillaboom slot (Farigirafa ne možeš da ubiješ). On je Rillabooma switchovao u Mawile, Farigiraf postavio Trick Room → izgubljeno na licu mesta. Posle R5 drop (druženje sa prijateljem).
-  - **Lekcija (posle diskusije):** ponavljanje samo po sebi nije bilo greška (50/50, on je mogao i da ostane). Pitanje je cena: ako se on prilagodi, gubiš na licu mesta; šta bi koštala promena da on ostane isti? Tvoja dopuna: lead Farigiraf + Mawile bi bio loš za njega (Excadrill + Tyranitar ubijaju Farigirafa ili, ako ga Protect-uje, duplaš Mawile slot sa High Horsepower + Low Kick).
-- (Prema tvom opisu po sećanju; ako neki detalj nije tačan, ispravi.)
-
----
-
-## 2026-11-26 — vs lawrence123 (Bo3, Game 3, poraz)
-OTS: Gengar-Mega, Incineroar (Chople Berry, Fake Out/Parting Shot/Flare Blitz/Snarl), Ninetales-Alola (Scarf), Sneasler (Sash, Fake Out), Garchomp-Mega (Jolly), Kingambit (Life Orb, Defiant, Kowtow Cleave/Sucker Punch/Swords Dance/Protect). Doneo: Garchomp, Sneasler, Incineroar, Kingambit.
-Ti: lead Tyranitar + Excadrill, pozadi Indeedee + Salamence.
-- T1–T3: Indeedee ulazi (Psychic Terrain), Expanding Force: Garchomp 44%, T3 KO Sneasler (Sash već slomljen sandom). Excadrill pao T2. Indeedee od T2 zaključan Scarfom u Expanding Force.
-- **T4 (ključni turn, tvoja i Claudova ocena):** Indeedee 18%, zaključan u Expanding Force, a oba protivnika (Kingambit 85%, Incineroar 24%) su Dark, imuni. Ti: Indeedee → Salamence + Rock Slide (KO Incineroar). Salamence Intimidate → Kingambit Defiant (neto +1) → +1 Kowtow Cleave ubija Salamencea sa punim HP-om. Salamence je bio rešenje za kraj: brži je od Mega Garchompa (167 protiv 158) i bez Mege, a Draco Meteor ga ubija sa 44%.
-  - Tvoja dilema: nisi bio siguran da Low Kick posle Intimidate-a ubija Kingambita sa 85%. Računica (procena Kingambitovog bulka iz Rock Slide štete T3/T4): obični Tyranitar na −1 nikad; Mega na −1 samo retko (0–7/16 rollova, zavisno od spreada). Ali ako Kingambit preživi i napadne, Life Orb recoil (10%) ga ubija u većini rollova (za 32 HP spread: KO ili recoil 12/16).
-  - Bolje: Expanding Force + (Mega) Low Kick u Kingambita, Indeedee kao fodder. Protiv njegovog stvarnog poteza (Kowtow u Indeedee slot) Kingambit uglavnom pada od Low Kicka ili od recoila, Indeedee pada, Salamence ulazi besplatno bez Defianta. Ako on switchuje u Garchompa, Expanding Force u terenu (spread) ga ubija sa 44%. Jedina loša grana: Kingambit Protect + Incineroar Flare Blitz u Indeedee (Salamence onda ulazi u Defiant), ali i tada je Salamence živ.
-- T5–T7: dupli Protect je pojeo poslednji turn Psychic Terraina, pa Sucker Punch KO Indeedee, Garchomp i Kingambit dokrajčili Tyranitara. Od T5 je pozicija bila izgubljena uz tačnu igru (solver: ~10%).
 
 ---
 
