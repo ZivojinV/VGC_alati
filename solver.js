@@ -1442,7 +1442,8 @@ const S = (() => {
       if (ctx.cut) break;
       const eqY = cols.map((j) => { const k = res.C.indexOf(j); return k >= 0 ? res.sol.y[k] : 0; });
       const stable = prev && d >= 3 && Math.abs(res.sol.value - prev.value) < 0.005;
-      const cand = { d, rows, cols, eqY, value: res.sol.value, ctx, solved: !ctx.open || (!(opts && opts.untilFull) && !!stable), full: !ctx.open, exact: true, sims: ctx.sims };
+      const eqX = res.R.map((i, k) => [i, res.sol.x[k]]).filter(([, p]) => p > 1e-6);
+      const cand = { d, rows, cols, eqY, eqX, value: res.sol.value, ctx, solved: !ctx.open || (!(opts && opts.untilFull) && !!stable), full: !ctx.open, exact: true, sims: ctx.sims };
       if (opts && opts.maximin) {
         // guaranteed result of a move: its worst case over EVERY reply he has this turn (best play afterwards)
         const byEq = [...rows.entries()].map(([i, v]) => [i, v.reduce((a, w, k) => a + w * eqY[k], 0)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
@@ -1564,7 +1565,8 @@ const S = (() => {
       if (onProgress) onProgress(d, rowsWanted.length, rowsWanted.length);
       const eqY = cols.map((j) => { const k = C.indexOf(j); return k >= 0 ? sol.y[k] : 0; });
       const stable = prev && d >= 3 && Math.abs(sol.value - prev.value) < 0.005;
-      const cand = { d, rows, cols, eqY, value: sol.value, solved: !open || (!(opts && opts.untilFull) && !!stable), full: !open, exact: true, sims, par: P };
+      const eqX = R.map((i, k) => [i, sol.x[k]]).filter(([, p]) => p > 1e-6);
+      const cand = { d, rows, cols, eqY, eqX, value: sol.value, solved: !open || (!(opts && opts.untilFull) && !!stable), full: !open, exact: true, sims, par: P };
       if (opts && opts.maximin) {
         const byEq = [...rows.entries()].map(([i, v]) => [i, v.reduce((a, w, k) => a + w * eqY[k], 0)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
         const candRows = [...new Set([...eqR, ...byEq.slice(0, 6), ...mm])].slice(0, opts.maximinRows || 8);

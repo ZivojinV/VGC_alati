@@ -108,7 +108,7 @@ function pzRestore() { try { const o = JSON.parse(store.get('pz', 'null')); if (
 function pzSaveRes(z) {
   try {
     const r = z.res;
-    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, value: r.value, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, mmLine: r.mmLine || null, par: r.par || 0 } }));
+    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, mmLine: r.mmLine || null, par: r.par || 0 } }));
   } catch { /* storage full: keep going */ }
 }
 function pzLoadRes() {
@@ -205,6 +205,8 @@ function pzRender() {
   const mmOf = new Map((res.maximin || []).map((m) => [m.i, m]));
   const rows = [...res.rows.entries()].map(([i, v]) => ({ i, vsEq: v.reduce((a, x, k) => a + x * res.eqY[k], 0), exp: v.reduce((a, x, k) => a + x * model[k], 0), mm: mmOf.get(i) })).sort((a, b) => ((b.mm ? b.mm.worst : -1) - (a.mm ? a.mm.worst : -1)) || b.vsEq - a.vsEq);
   const eqRep = res.cols.map((j, k) => ({ j, w: res.eqY[k] })).filter((x) => x.w > 0.04).sort((a, b) => b.w - a.w);
+  const eqMine = (res.eqX && res.eqX.length ? res.eqX : [[res.lineFrom != null ? res.lineFrom : rows[0].i, 1]]).filter(([, p]) => p > 0.04).sort((a, b) => b[1] - a[1]);
+  const brTop = (() => { const i = eqMine[0][0], v = res.rows.get(i); if (!v) return null; let k = 0; v.forEach((x, n) => { if (x < v[k]) k = n; }); return { i, j: res.cols[k], v: v[k] }; })();
   const safe = res.maximin && res.maximin[0];
   const g = safe ? safe.worst : null, v = res.value;
   const verdict = g != null && g >= 0.97 ? 'Siguran put ka pobedi, šta god on odigrao' : g != null && g >= 0.8 ? 'Vrlo verovatna pobeda, šta god on odigrao' : v >= 0.8 ? 'Vrlo verovatan put ka pobedi uz najbolju igru' : v >= 0.6 ? 'Prednost' : v > 0.4 ? 'Otvorena pozicija' : v > 0.2 ? 'Lošije za tebe' : v > 0.03 ? 'Teško: treba ti njegova greška' : 'Izgubljeno uz njegovu tačnu igru';
@@ -214,17 +216,21 @@ function pzRender() {
   $('pz-out').innerHTML = `<div class="panel" style="border-color:${(g != null ? g : v) >= 0.8 ? 'var(--ko1)' : v <= 0.2 ? 'var(--bad)' : 'var(--line)'}">
     <h2>${esc(verdict)}</h2>
     <p class="small muted" style="margin:0 0 8px">${z.size} · ${depthTxt} · ${(z.ms / 1000).toFixed(0)} s · ${res.sims || 0} simulacija</p>
-    ${safe ? `<div class="card"><b>Najsigurniji potez: ${desc('me', mine[safe.i])}</b>
+    ${safe ? `<div class="card"><b>1) Siguran potez: ${desc('me', mine[safe.i])}</b> <span class="small muted">(najbolji i kad on zna šta igraš)</span>
       <div class="small">Garantuje najmanje <b>${pctTxt(safe.worst)}</b> šta god on odigrao ovaj turn (posle toga obe strane igraju najbolje). Najgori odgovor za tebe: ${desc('opp', theirs[safe.worstJ])}.</div>
       <details style="margin-top:6px"><summary class="small">Kako ovaj potez prolazi protiv njegovih opcija (od najgore za tebe)</summary>
         <table class="small"><thead><tr><th>Njegov potez</th><th>Tvoja šansa posle</th></tr></thead><tbody>${safe.per.map(([j, x]) => `<tr><td>${desc('opp', theirs[j])}</td><td class="num">${pctTxt(x)}</td></tr>`).join('')}</tbody></table>
         <p class="small muted">Prikazano 12 njegovih najboljih odgovora; svi ostali su za tebe bolji.</p></details></div>` : ''}
-    <div class="card" style="margin-top:8px"><b>Uz najbolju igru obe strane: ${pctTxt(v)}</b>
-      <div class="small">Tvoj potez: ${desc('me', mine[res.lineFrom != null ? res.lineFrom : rows[0].i])}. Njegov najbolji odgovor: ${eqRep.map((x) => `<b>${desc('opp', theirs[x.j])}</b>${eqRep.length > 1 ? ` (${Math.round(x.w * 100)}%)` : ''}`).join(' · ')}</div>
+    <div class="card" style="margin-top:8px"><b>2) Uz najbolju igru obe strane: ${pctTxt(v)}</b>
+      <div class="small muted">Vrednost kad oba igrača <b>mešaju</b> poteze tako da onaj drugi ne može da ih pročita (kao kamen-papir-makaze). Ovo nije odgovor na jedan određeni tvoj potez.</div>
+      <div class="small" style="margin-top:4px"><b>Ti ovaj turn:</b> ${eqMine.map((x) => `${desc('me', mine[x[0]])}${eqMine.length > 1 ? ` <span class="muted">(${Math.round(x[1] * 100)}% puta)</span>` : ''}`).join(' · ')}</div>
+      <div class="small"><b>On ovaj turn:</b> ${eqRep.map((x) => `${desc('opp', theirs[x.j])}${eqRep.length > 1 ? ` <span class="muted">(${Math.round(x.w * 100)}% puta)</span>` : ''}`).join(' · ')}</div>
+      ${eqRep.length > 1 || eqMine.length > 1 ? '<div class="small muted">Više opcija = mešanje u istom turnu (procenti su koliko često), ne potezi u narednim turnovima.</div>' : ''}
+      ${brTop ? `<div class="small" style="margin-top:4px">Ako sigurno igraš <b>${desc('me', mine[brTop.i])}</b>, njegov najbolji odgovor na to je <b>${desc('opp', theirs[brTop.j])}</b> → tvoja šansa ${pctTxt(brTop.v)}.</div>` : ''}
       <div class="small muted">Ravnoteža: kad on ne zna šta ćeš ti, ovo je njegova najbolja raspodela. Ako mora da pogađa (mešanje), tvoj ishod zavisi od njegovog izbora; zato gore stoji i siguran potez.</div></div>
     ${bestPractical && safe && bestPractical.i !== safe.i && bestPractical.exp > safe.worst + 0.05 ? `<div class="small" style="margin-top:6px">Ako ne igra savršeno (navike iz Podešavanja): <b>${desc('me', mine[bestPractical.i])}</b> → ${pctTxt(bestPractical.exp)}</div>` : ''}
-    ${res.mmLine ? optimalLineHtml(res.mmLine, PZ.turn || 1, 'Linija: tvoj siguran potez protiv njegovog najgoreg odgovora za tebe') : ''}
-    ${res.line ? `<details style="margin-top:6px"><summary class="small">Linija uz ravnotežu (obe strane najbolje)</summary>${optimalLineHtml(res.line, PZ.turn || 1, 'Optimalna linija do kraja')}</details>` : ''}
+    ${res.mmLine ? optimalLineHtml(res.mmLine, PZ.turn || 1, '3) Linija posle sigurnog poteza: svaki turn tvoj i njegov potez (on igra najjače protiv tebe)') : ''}
+    ${res.line ? `<details style="margin-top:6px"><summary class="small">4) Linija uz mešanje obe strane (svaki turn tvoj i njegov potez)</summary>${optimalLineHtml(res.line, PZ.turn || 1, 'Optimalna linija do kraja')}</details>` : ''}
     <table style="margin-top:10px"><thead><tr><th>#</th><th>Tvoja opcija</th><th title="Najgori slučaj protiv svakog njegovog poteza ovaj turn">Garantovano</th><th title="Protiv njegove ravnotežne igre">vs najbolja igra</th><th title="Sa njegovim navikama">sa navikama</th></tr></thead>
     <tbody>${rows.slice(0, 15).map((r, n) => `<tr><td>${n + 1}</td><td>${desc('me', mine[r.i])}</td><td class="dmg">${r.mm ? (r.mm.bound ? '≤ ' : '') + pctTxt(r.mm.worst) : '<span class="muted">–</span>'}</td><td class="small">${pctTxt(r.vsEq)}</td><td class="small">${pctTxt(r.exp)}</td></tr>`).join('')}</tbody></table>
     <p class="small muted">"Garantovano" je izračunato za najjače kandidate (do 8); "≤" znači da je provera stala čim je bilo jasno da taj potez ne može da bude sigurniji od najboljeg. Pretraga: sve opcije obe strane na svakom turnu.</p>
