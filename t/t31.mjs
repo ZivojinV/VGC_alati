@@ -23,7 +23,7 @@ console.log('edit:', (await page.textContent('#pz-edit')).replace(/\s+/g, ' ').s
 await page.click('#pz-go');
 await page.waitForFunction(() => /Uz najbolju igru obe strane/.test(document.getElementById('pz-out').textContent), null, { timeout: 120000 });
 await page.waitForFunction(() => !document.getElementById('pz-go').disabled, null, { timeout: 120000 }).catch(() => {});
-console.log('out:', (await page.textContent('#pz-out')).replace(/\s+/g, ' ').slice(0, 1500)); const t2 = (await page.textContent('#pz-out')).replace(/\s+/g, ' '); console.log('eq:', t2.slice(t2.indexOf('2) Uz'), t2.indexOf('2) Uz') + 700));
+console.log('out:', (await page.textContent('#pz-out')).replace(/\s+/g, ' ').slice(0, 1500)); const t2 = (await page.textContent('#pz-out')).replace(/\s+/g, ' '); console.log('eq:', t2.slice(t2.indexOf('2) Uz'), t2.indexOf('2) Uz') + 300)); console.log('line:', t2.slice(t2.indexOf('3) Linija'), t2.indexOf('3) Linija') + 900));
 // edit: blank position test
 await page.click('#pz-blank'); await page.waitForTimeout(200);
 await page.click('[data-add="me"]'); await page.click('[data-add="me"]'); await page.click('[data-add="opp"]'); await page.click('[data-add="opp"]'); await page.waitForTimeout(300);

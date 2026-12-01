@@ -403,9 +403,11 @@ function optimalLineHtml(line, turn0, title) {
   const rows = line.map((l, t) => {
     if (l.end != null) return `<div class="small"><b>${l.end > 0 ? 'Pobeda' : l.end < 0 ? 'Poraz' : 'Nerešeno'}</b> posle T${turn0 + t - 1}.</div>`;
     if (l.cut) return '<div class="small muted">… (dalje nije stiglo da izračuna)</div>';
-    return `<div class="small" style="margin-top:4px"><b>T${turn0 + t}${l.value != null ? ` · ${pctTxt(l.value)}` : ''}:</b> ti <b>${esc(l.me)}</b>${mix(l.mixMe)} · on <b>${esc(l.opp)}</b>${mix(l.mixOpp)}${l.chance ? ` <span class="muted">(najverovatnije: ${esc(l.chance.ev.join(', '))}, ${Math.round(l.chance.p * 100)}%)</span>` : ''}<div class="muted">${(l.log || []).map(esc).join(' · ')}</div></div>`;
+    const st8 = { par: 'par', brn: 'burn', psn: 'poison', tox: 'toxic', slp: 'spava', frz: 'led' };
+    const aft = l.after ? `<div class="small">Posle turna: ${l.after.map((side, k) => `${k ? 'on' : 'ti'}: ${side.map((m) => `${m.active ? '<b>' : ''}${esc(m.name)}${m.mega && !/Mega/.test(m.name) ? ' (Mega)' : ''}${m.active ? '</b>' : ''} ${m.hp}%${m.status ? ' ' + (st8[m.status] || m.status) : ''}${m.b ? ' ' + esc(m.b) : ''}`).join(', ') || 'nema nikog'}`).join(' · ')} <span class="muted">(podebljano = na terenu)</span></div>` : '';
+    return `<div class="small" style="margin-top:6px"><b>T${turn0 + t}</b>${l.value != null ? ` <span class="muted">(šansa za pobedu pre ovog turna ${pctTxt(l.value)})</span>` : ''}<b>:</b> ti <b>${esc(l.me)}</b>${mix(l.mixMe)} · on <b>${esc(l.opp)}</b>${mix(l.mixOpp)}${l.chance ? ` <span class="muted">(najverovatnije: ${esc(l.chance.ev.join(', '))}, ${Math.round(l.chance.p * 100)}%)</span>` : ''}<div class="muted">${(l.log || []).map(esc).join(' · ')}</div>${aft}</div>`;
   }).join('');
-  return `<div class="card" style="margin-top:8px"><b>${esc(title || 'Optimalna linija')}</b> <span class="small muted">obe strane svaki turn igraju najbolje (ravnoteža, bez navika); procenat = šansa za pobedu pre tog turna</span>${rows}</div>`;
+  return `<div class="card" style="margin-top:8px"><b>${esc(title || 'Optimalna linija')}</b> <span class="small muted">svaki turn tvoj i njegov potez, šta se desilo i HP posle turna; procenat u zagradi je šansa za pobedu, ne HP</span>${rows}</div>`;
 }
 
 // Exact endgame: runs S.endgameExact in a Web Worker (page stays responsive); falls back to the page itself.

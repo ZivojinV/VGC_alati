@@ -1471,11 +1471,11 @@ const S = (() => {
         cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
       }
       best = cand;
-      if (opts && opts.onDepth) { addLines(best, opts.linePerDepthMs || 3000); opts.onDepth(best); }
+      if (opts && opts.onDepth) { addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }
       if (best.solved) break;
       prev = best;
     }
-    if (best && (!opts || opts.line !== false) && !best.line) addLines(best, (opts && opts.lineMs) || 8000);
+    if (best && (!opts || opts.line !== false) && !best.line) addLines(best, (opts && opts.lineMs) || 30000);
     return best;
 
     function addLines(b, ms) {
@@ -1484,11 +1484,11 @@ const S = (() => {
         for (const [i, v] of b.rows) { const x = v.reduce((a, w, k) => a + w * b.eqY[k], 0); if (x > bv) { bv = x; bi = i; } }
         const bj = b.cols[b.eqY.indexOf(Math.max(...b.eqY))];
         const lctx = { ...b.ctx, deadline: Date.now() + ms, cut: false };
-        b.line = principalLineExact(st, mine[bi], theirs[bj], b.d + 1, lctx, 8);
+        b.line = principalLineExact(st, mine[bi], theirs[bj], b.d, lctx, 8);
         b.lineFrom = bi;
         if (b.maximin && b.maximin.length) {
           const m0 = b.maximin[0];
-          b.mmLine = principalLineExact(st, mine[m0.i], theirs[m0.worstJ], b.d + 1, { ...b.ctx, deadline: Date.now() + ms, cut: false }, 8);
+          b.mmLine = principalLineExact(st, mine[m0.i], theirs[m0.worstJ], b.d, { ...b.ctx, deadline: Date.now() + ms, cut: false }, 8);
         }
       } catch (e) { b.line = b.line || null; }
     }
@@ -1595,11 +1595,11 @@ const S = (() => {
         cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
       }
       best = cand;
-      if (opts && opts.onDepth) { await addLines(best, opts.linePerDepthMs || 3000); opts.onDepth(best); }
+      if (opts && opts.onDepth) { await addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }
       if (best.solved) break;
       prev = best;
     }
-    if (best && (!opts || opts.line !== false) && !best.line) await addLines(best, (opts && opts.lineMs) || 8000);
+    if (best && (!opts || opts.line !== false) && !best.line) await addLines(best, (opts && opts.lineMs) || 30000);
     return best;
 
     async function addLines(b, ms) {
@@ -1607,9 +1607,9 @@ const S = (() => {
         let bi = -1, bv = -Infinity;
         for (const [i, v] of b.rows) { const x = v.reduce((a, w, k) => a + w * b.eqY[k], 0); if (x > bv) { bv = x; bi = i; } }
         const bj = b.cols[b.eqY.indexOf(Math.max(...b.eqY))];
-        const jobs = [pool.line(bi, bj, b.d + 1, ms)];
+        const jobs = [pool.line(bi, bj, b.d, ms)];
         const m0 = b.maximin && b.maximin.length ? b.maximin[0] : null;
-        if (m0) jobs.push(pool.line(m0.i, m0.worstJ, b.d + 1, ms));
+        if (m0) jobs.push(pool.line(m0.i, m0.worstJ, b.d, ms));
         const [l1, l2] = await Promise.all(jobs);
         b.line = l1 || null; b.lineFrom = bi;
         if (m0) b.mmLine = l2 || null;
@@ -1641,6 +1641,9 @@ const S = (() => {
       const r = simulate(cur, mJ, oJ, ctx.dmg, bb ? bb.miss : null, true);
       lines.push({ me: describe(cur, 'me', mJ), opp: describe(cur, 'opp', oJ), log: r.log, value: val, mixMe, mixOpp, chance: bb && bb.p < 0.999 ? { p: bb.p, ev: bb.ev } : null });
       let nx = r.st;
+      // HP after the turn: everyone still standing on each side (active first), so the line can be followed
+      const after = (x) => ['me', 'opp'].map((side) => Object.values(x.mons).filter((m) => m.side === side && m.hp > 0).sort((p, q) => (x.active[side].includes(q.key) ? 1 : 0) - (x.active[side].includes(p.key) ? 1 : 0)).map((m) => ({ name: m.name, mega: !!m.mega, hp: Math.max(1, Math.round(m.hp)), status: m.status || '', active: x.active[side].includes(m.key), b: Object.entries(m.boosts || {}).filter(([, v]) => v).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + k).join(' ') })));
+      lines[lines.length - 1].after = after(nx);
       if (terminal(nx) !== null) { lines.push({ end: terminal(nx) }); break; }
       const rest = Math.max(1, depth - d - 1);
       const rm = replOptions(nx, 'me'), ro = replOptions(nx, 'opp');
@@ -1652,6 +1655,7 @@ const S = (() => {
         const lg = [];
         nx = applyRepl(nx, bestA.a, bo.b, lg);
         lines[lines.length - 1].log.push(...lg);
+        lines[lines.length - 1].after = after(nx);
       }
       if (ctx.deadline && Date.now() > ctx.deadline) { lines.push({ cut: true }); break; }
       const o = { dmg: ctx.dmg, predictSwitch: false, inner: true };
