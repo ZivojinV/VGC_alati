@@ -38,3 +38,13 @@ T1: tvoj potez X.
 - Ako on igra C (20%): isto.
 Grananje na sreću (flinch, crit, promašaj, roll za KO) samo kad menja šansu za pobedu za više od ~15 procentnih poena: "ako flinch → … / ako ne → …".
 Ukupno 3 linije od po 3 turna (+ poneka grana na sreću), umesto 27.
+
+## Urađeno (1. dec 2026, v5.14)
+- **Sigurna linija svaki turn:** u svakom turnu tvoj maximin potez (najbolji i kad on pogodi šta igraš, protiv njegovih realnih opcija), on igra najbolji odgovor na njega; do 8 turnova. Izjednačenje (razlika < 0,5 poena): manje sreće koja menja ishod (crit koji ništa ne menja se ne računa), pa potez koji više napreduje (da se dobijena pozicija ne odugovlači Protectom).
+- **Stablo:** T1 tvoj najbolji potez protiv njegova 3 najverovatnija odgovora (ravnoteža + navike); za svaki odgovor 3 turna (T2/T3: tvoj najbolji potez protiv njegovih verovatnih, on najverovatniji), HP posle svakog turna. Tabela: kako taj potez prolazi protiv svakog odgovora.
+- **Ručni izbor:** "Izaberi sam njegove odgovore" (1–3, jednaka težina) → stablo se preračunava.
+- **Grane sreće** (u obe linije): "↳ ako X (p%) → šansa Y" sa HP posle turna, samo kad ishod menja šansu za više od 15 poena (najviše 3 po turnu).
+- Kod: `planTree`, `followLine`, `safeStep`, `modelStep`, `turnLuck` u `solver.js`; test u `test-exact.mjs` i `t/t42.mjs`.
+
+## Sledeće
+- Sporedni efekti kao očekivana vrednost i dublje u stablu (sada samo prvi turn) + bolja procena lista (status, Protect, switch, Intimidate).

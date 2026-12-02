@@ -535,3 +535,22 @@ console.log('config ok');
   for (const s of ['psn', 'par', 'slp']) assert.ok(Math.abs(P((x) => x.st.mons.gol.status === s) - 0.5 / 3) < 1e-9, s + ' 1/6');
   console.log('Dire Claw ok');
 }
+// accuracy abilities: No Guard (user, its Mega form, or target) = always hits; Compound Eyes x1.3; Hustle x0.8 physical
+{
+  const zc = mv('Zap Cannon', 'Electric', 'Special', { accuracy: 50 });
+  const rs = mv('Rock Slide', 'Rock', 'Physical', { target: 'allAdjacentFoes', accuracy: 90 });
+  const mk = (myAb, myMega, foeAb, move) => {
+    const a = { ...mon('rai', 'me', 'Raichu', 110, ['Electric'], []), moves: [move], ability: myAb, megaForm: myMega ? { name: 'Raichu-Mega-Y', types: ['Electric'], ability: myMega, speedBase: 150 } : null };
+    const b = { ...mon('foe', 'opp', 'Salamence', 100, ['Dragon', 'Flying'], ['Protect']), ability: foeAb || '' };
+    return state([a, b], { me: ['rai', null], opp: ['foe', null] }, { me: [], opp: [] });
+  };
+  const nBr = (st, mega) => S.branches(st, [{ kind: 'move', move: st.mons.rai.moves[0].name, target: 0, mega: !!mega }, null], [null, null]);
+  const hitP = (st, mega) => nBr(st, mega).filter((b) => !b.miss.size).reduce((a, b) => a + b.p, 0);
+  assert.equal(nBr(mk('Static', null, '', zc)).length, 2, 'plain Zap Cannon can miss');
+  assert.equal(nBr(mk('No Guard', null, '', zc)).length, 1, 'No Guard user: never misses');
+  assert.equal(nBr(mk('Static', 'No Guard', '', zc), true).length, 1, 'Mega with No Guard this turn: never misses');
+  assert.equal(nBr(mk('Static', null, 'No Guard', zc)).length, 1, 'No Guard target: never misses');
+  assert.ok(Math.abs(hitP(mk('Compound Eyes', null, '', zc)) - 0.65) < 1e-9, 'Compound Eyes 50 -> 65');
+  assert.ok(Math.abs(hitP(mk('Hustle', null, '', rs)) - 0.72) < 1e-9, 'Hustle 90 -> 72');
+  console.log('accuracy abilities ok');
+}

@@ -396,18 +396,36 @@ function renderDeep() {
   }));
 }
 
+// HP of everyone standing after a turn ([me list, opp list] from the solver's hpAfter), as HTML.
+function hpAfterHtml(after) {
+  const st8 = { par: 'par', brn: 'burn', psn: 'poison', tox: 'toxic', slp: 'spava', frz: 'led' };
+  return after.map((side, k) => `${k ? 'on' : 'ti'}: ${side.map((m) => `${m.active ? '<b>' : ''}${esc(m.name)}${m.mega && !/Mega/.test(m.name) ? ' (Mega)' : ''}${m.active ? '</b>' : ''} ${m.hp}%${m.status ? ' ' + (st8[m.status] || m.status) : ''}${m.b ? ' ' + esc(m.b) : ''}`).join(', ') || 'nema nikog'}`).join(' · ');
+}
+// Tree for Pozicija: tree job in the worker (his replies picked by the user), falls back to the page.
+async function planTreeRun(st, mine, theirs, baseCtx, b, replies, reg, ms) {
+  const plainCtx = { W: baseCtx.W, keys: baseCtx.keys, P: baseCtx.P, blend: baseCtx.blend, base: baseCtx.base, win: baseCtx.win, Droot: baseCtx.Droot, Eroot: baseCtx.Eroot, Dinner: baseCtx.Dinner, Einner: baseCtx.Einner || 0 };
+  const bb = { d: b.d, rows: [...b.rows], cols: b.cols, eqY: b.eqY };
+  try {
+    const r = await solverWorkerRun({ type: 'tree', st, mine, theirs, ctx: plainCtx, reg: regForWorker(reg), b: bb, replies, ms });
+    if (r && r.stopped) return null;
+    if (r && !r.error) return r;
+  } catch (e) { console.warn('worker unavailable', e); }
+  const ctx = { ...plainCtx, dmg: baseCtx.dmg, exact: true, memo: new Map(), supp: new Map(), rollMemo: new Map(), K0: 3, brK: 6, Dinner: plainCtx.Dinner == null ? 1 : plainCtx.Dinner, nodes: 0, sims: 0, deadline: 0, open: false, cut: false };
+  return S.planTree(st, mine, theirs, b, ctx, { replies, treeOnly: true, ms });
+}
 // The optimal line (both sides play their equilibrium every turn), as HTML.
-function optimalLineHtml(line, turn0, title) {
+function optimalLineHtml(line, turn0, title, sub) {
   if (!line || !line.length) return '';
   const mix = (arr) => arr && arr.length ? ` <span class="muted">(meša: ${arr.map(([d, p]) => `${esc(d)} ${Math.round(p * 100)}%`).join(' / ')})</span>` : '';
   const rows = line.map((l, t) => {
     if (l.end != null) return `<div class="small"><b>${l.end > 0 ? 'Pobeda' : l.end < 0 ? 'Poraz' : 'Nerešeno'}</b> posle T${turn0 + t - 1}.</div>`;
     if (l.cut) return '<div class="small muted">… (dalje nije stiglo da izračuna)</div>';
-    const st8 = { par: 'par', brn: 'burn', psn: 'poison', tox: 'toxic', slp: 'spava', frz: 'led' };
-    const aft = l.after ? `<div class="small">Posle turna: ${l.after.map((side, k) => `${k ? 'on' : 'ti'}: ${side.map((m) => `${m.active ? '<b>' : ''}${esc(m.name)}${m.mega && !/Mega/.test(m.name) ? ' (Mega)' : ''}${m.active ? '</b>' : ''} ${m.hp}%${m.status ? ' ' + (st8[m.status] || m.status) : ''}${m.b ? ' ' + esc(m.b) : ''}`).join(', ') || 'nema nikog'}`).join(' · ')} <span class="muted">(podebljano = na terenu)</span></div>` : '';
-    return `<div class="small" style="margin-top:6px"><b>T${turn0 + t}</b>${l.value != null ? ` <span class="muted">(šansa za pobedu pre ovog turna ${pctTxt(l.value)})</span>` : ''}<b>:</b> ti <b>${esc(l.me)}</b>${mix(l.mixMe)} · on <b>${esc(l.opp)}</b>${mix(l.mixOpp)}${l.chance ? ` <span class="muted">(najverovatnije: ${esc(l.chance.ev.join(', '))}, ${Math.round(l.chance.p * 100)}%)</span>` : ''}<div class="muted">${(l.log || []).map(esc).join(' · ')}</div>${aft}</div>`;
+    const aft = l.after ? `<div class="small">Posle turna: ${hpAfterHtml(l.after)} <span class="muted">(podebljano = na terenu)</span></div>` : '';
+    const before = l.guar != null ? ` <span class="muted">(garantovano pre ovog turna ${pctTxt(l.guar)})</span>` : l.value != null ? ` <span class="muted">(šansa za pobedu pre ovog turna ${pctTxt(l.value)})</span>` : '';
+    const luck = (l.luck || []).map((x) => `<div class="small" style="margin-left:14px">↳ <b>ako ${esc(x.ev.join(', ') || 'drugačiji ishod')}</b> (${Math.round(x.p * 100)}%) → šansa ${pctTxt(x.v)}<div class="muted">${hpAfterHtml(x.after)}</div></div>`).join('');
+    return `<div class="small" style="margin-top:6px"><b>T${turn0 + t}</b>${before}<b>:</b> ti <b>${esc(l.me)}</b>${mix(l.mixMe)} · on <b>${esc(l.opp)}</b>${l.pOpp != null ? ` <span class="muted">(najverovatnije, ${Math.round(l.pOpp * 100)}%)</span>` : ''}${mix(l.mixOpp)}${l.chance ? ` <span class="muted">(najverovatnije: ${esc(l.chance.ev.join(', '))}, ${Math.round(l.chance.p * 100)}%)</span>` : ''}<div class="muted">${(l.log || []).map(esc).join(' · ')}</div>${aft}${luck}</div>`;
   }).join('');
-  return `<div class="card" style="margin-top:8px"><b>${esc(title || 'Optimalna linija')}</b> <span class="small muted">svaki turn tvoj i njegov potez, šta se desilo i HP posle turna; procenat u zagradi je šansa za pobedu, ne HP</span>${rows}</div>`;
+  return `<div class="card" style="margin-top:8px"><b>${esc(title || 'Optimalna linija')}</b> <span class="small muted">${sub != null ? sub : 'svaki turn tvoj i njegov potez, šta se desilo i HP posle turna; procenat u zagradi je šansa za pobedu, ne HP'}</span>${rows}</div>`;
 }
 
 // Exact endgame: runs S.endgameExact in a Web Worker (page stays responsive); falls back to the page itself.

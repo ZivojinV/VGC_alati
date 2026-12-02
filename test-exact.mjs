@@ -107,3 +107,25 @@ const ctxL = { dmg: dmgL, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: 
   assert.ok(r.value < 0.25, 'position is (nearly) lost vs best play');
 }
 console.log('exact ok');
+// plan: safe line every turn (maximin, tie -> less luck) + tree of his likely replies
+{
+  const st = mk(), o = { dmg, predictSwitch: false };
+  const mj = S.jointActions(st, 'me', o), oj = S.jointActions(st, 'opp', o);
+  const ctx = { dmg, W: null, keys: null, P: {}, blend: 0.3, K: 999, base: S.score(st), win: true, Droot: 2, Eroot: 1, Dinner: 1 };
+  const r = S.endgameExact(st, mj, oj, ctx, 30000, null, {}, false, { maximin: true, untilFull: true, planMs: 20000 });
+  const pl = r.plan;
+  assert.ok(pl && pl.safe && pl.tree, 'plan has safe line and tree');
+  const top = Math.max(...r.maximin.filter((x) => !x.bound).map((x) => x.worst));
+  assert.ok(pl.safe.guar >= top - 0.0051, 'safe move has the best guarantee');
+  assert.ok(pl.safe.line.length >= 1 && pl.safe.line[0].after, 'safe line has HP after turn');
+  assert.ok(pl.tree.replies.length >= 1 && pl.tree.replies.length <= 3, 'tree: 1-3 replies');
+  for (const x of pl.tree.replies) assert.ok(x.line && x.line.filter((l) => l.me).length <= 3, 'tree branch at most 3 turns');
+  const ev = pl.tree.replies.reduce((a, x) => a + x.w * x.v, 0);
+  assert.ok(Math.abs(ev - pl.tree.ev) < 1e-9, 'tree ev = weighted replies');
+  console.log('plan: safe', S.describe(st, 'me', mj[pl.safe.i]), pl.safe.guar.toFixed(3), 'turns', pl.safe.line.length, '| tree', S.describe(st, 'me', mj[pl.tree.i]), pl.tree.replies.map((x) => `${S.describe(st, 'opp', oj[x.j])} ${(x.w * 100).toFixed(0)}% -> ${x.v.toFixed(2)}`).join(' / '));
+  // user-picked replies
+  const pick = [r.cols[r.cols.length - 1]];
+  const p2 = S.planTree(st, mj, oj, r, r.ctx, { replies: pick, treeOnly: true, ms: 5000 });
+  assert.ok(!p2.safe && p2.tree.replies.length === 1 && p2.tree.replies[0].j === pick[0], 'tree for picked reply');
+  console.log('plan ok');
+}

@@ -89,7 +89,7 @@ self.onmessage = async (e) => {
       const dmg = makeDmg(m.reg);
       let last = 0;
       const onProgress = (d, a, n, phase) => { const t = Date.now(); if (t - last > 150 || a === n) { last = t; self.postMessage({ type: 'progress', id: m.id, d, a, n, phase }); } };
-      const ser = (r) => (r ? { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, mmLine: r.mmLine || null, worker: true, par: r.par || 0 } : null);
+      const ser = (r) => (r ? { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, plan: r.plan || null, worker: true, par: r.par || 0 } : null);
       const xo = m.xopts || {};
       const opts = { maximin: !!xo.maximin, untilFull: !!xo.untilFull, line: xo.line !== false };
       // partial results during a parallel run are posted the same way
@@ -108,6 +108,11 @@ self.onmessage = async (e) => {
       if (!par) r = S.endgameExact(m.st, m.mine, m.theirs, { ...m.ctx, dmg }, m.budgetMs, onProgress, m.must, m.allRows, opts);
       const out = ser(r); if (out) out.par = par;
       self.postMessage({ type: 'done', id: m.id, result: out });
+    } else if (m.type === 'tree') {
+      // tree for the replies the user picked, from a finished search result (fresh tables)
+      const ctx = { ...m.ctx, dmg: makeDmg(m.reg), exact: true, memo: new Map(), supp: new Map(), rollMemo: new Map(), open: false, cut: false, nodes: 0, sims: 0, deadline: 0, K0: 3, brK: 6, Dinner: m.ctx.Dinner == null ? 1 : m.ctx.Dinner };
+      const plan = S.planTree(m.st, m.mine, m.theirs, { ...m.b, rows: new Map(m.b.rows) }, ctx, { replies: m.replies, treeOnly: true, ms: m.ms });
+      self.postMessage({ type: 'done', id: m.id, result: plan });
     } else self.postMessage({ type: 'done', id: m.id, result: { error: 'unknown job' } });
   } catch (err) {
     self.postMessage({ type: 'done', id: m.id, result: { error: String((err && err.message) || err) } });

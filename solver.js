@@ -941,9 +941,16 @@ const S = (() => {
       if (mv.name === 'Blizzard' && st.weather === 'Snow') acc = 100;
       const foeSide = side === 'me' ? 'opp' : 'me';
       const tk = a.target != null ? st.active[foeSide][a.target] : st.active[foeSide].find(Boolean);
-      const ev = tk && st.mons[tk] ? (st.mons[tk].boosts.evasion || 0) : 0;
+      const tm = tk ? st.mons[tk] : null;
+      // No Guard (user or target): every move hits (Raichu-Mega-Y Zap Cannon)
+      const megaNow = (x) => (x.mega || a.mega) && x.megaForm ? x.megaForm.ability : null;
+      if (ab(m) === 'No Guard' || megaNow(m) === 'No Guard' || (tm && ab(tm) === 'No Guard')) return;
+      const ev = tm ? (tm.boosts.evasion || 0) : 0;
       const stg = Math.max(-6, Math.min(6, (m.boosts.accuracy || 0) - ev));
       if (stg) acc = Math.min(100, acc * (stg > 0 ? (3 + stg) / 3 : 3 / (3 - stg)));
+      const ua = megaNow(m) || ab(m);
+      if (ua === 'Compound Eyes') acc = Math.min(100, acc * 1.3);
+      else if (ua === 'Hustle' && mv.category === 'Physical') acc *= 0.8;
       if (acc < 100) out.push({ k, p: acc / 100, yes: `${m.name} ${mv.name} pogađa`, no: `${m.name} ${mv.name} promašuje` });
     });
     chk('me', myJ); chk('opp', oppJ);
@@ -1458,7 +1465,7 @@ const S = (() => {
           let worst = Infinity, cutoff = false;
           for (const j of ord) {
             const v = res.cell(i, j); per.push([j, v]); if (v < worst) worst = v;
-            if (worst <= gBest) { cutoff = true; break; }
+            if (worst < gBest - SAFE_TIE) { cutoff = true; break; }
             if (ctx.cut) break;
           }
           if (ctx.cut) break;
@@ -1471,7 +1478,7 @@ const S = (() => {
         cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
       }
       best = cand;
-      if (opts && opts.onDepth) { addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }
+      if (opts && opts.onDepth) { if (!opts.noLines) addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }
       if (best.solved) break;
       prev = best;
     }
@@ -1486,10 +1493,7 @@ const S = (() => {
         const lctx = { ...b.ctx, deadline: Date.now() + ms, cut: false };
         b.line = principalLineExact(st, mine[bi], theirs[bj], b.d, lctx, 8);
         b.lineFrom = bi;
-        if (b.maximin && b.maximin.length) {
-          const m0 = b.maximin[0];
-          b.mmLine = principalLineExact(st, mine[m0.i], theirs[m0.worstJ], b.d, { ...b.ctx, deadline: Date.now() + ms, cut: false }, 8);
-        }
+        b.plan = planTree(st, mine, theirs, b, b.ctx, { ms: (opts && opts.planMs) || ms });
       } catch (e) { b.line = b.line || null; }
     }
   }
@@ -1582,7 +1586,7 @@ const S = (() => {
             if (cut) break;
             for (const j of chunk) {
               const v = cell(i, j); per.push([j, v]); if (v < worst) worst = v;
-              if (worst <= gBest) { cutoff = true; break; }
+              if (worst < gBest - SAFE_TIE) { cutoff = true; break; }
             }
           }
           if (cut) break;
@@ -1607,12 +1611,11 @@ const S = (() => {
         let bi = -1, bv = -Infinity;
         for (const [i, v] of b.rows) { const x = v.reduce((a, w, k) => a + w * b.eqY[k], 0); if (x > bv) { bv = x; bi = i; } }
         const bj = b.cols[b.eqY.indexOf(Math.max(...b.eqY))];
-        const jobs = [pool.line(bi, bj, b.d, ms)];
-        const m0 = b.maximin && b.maximin.length ? b.maximin[0] : null;
-        if (m0) jobs.push(pool.line(m0.i, m0.worstJ, b.d, ms));
-        const [l1, l2] = await Promise.all(jobs);
-        b.line = l1 || null; b.lineFrom = bi;
-        if (m0) b.mmLine = l2 || null;
+        const job = pool.line(bi, bj, b.d, ms);
+        // the plan runs here with its own tables while a helper computes the equilibrium line
+        const pctx = { ...baseCtx, exact: true, memo: new Map(), supp: new Map(), rollMemo: new Map(), open: false, cut: false, nodes: 0, sims: 0, deadline: 0, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner };
+        b.plan = planTree(st, mine, theirs, b, pctx, { ms: (opts && opts.planMs) || ms });
+        b.line = (await job) || null; b.lineFrom = bi;
       } catch (e) { b.line = b.line || null; }
     }
   }
@@ -1642,7 +1645,7 @@ const S = (() => {
       lines.push({ me: describe(cur, 'me', mJ), opp: describe(cur, 'opp', oJ), log: r.log, value: val, mixMe, mixOpp, chance: bb && bb.p < 0.999 ? { p: bb.p, ev: bb.ev } : null });
       let nx = r.st;
       // HP after the turn: everyone still standing on each side (active first), so the line can be followed
-      const after = (x) => ['me', 'opp'].map((side) => Object.values(x.mons).filter((m) => m.side === side && m.hp > 0).sort((p, q) => (x.active[side].includes(q.key) ? 1 : 0) - (x.active[side].includes(p.key) ? 1 : 0)).map((m) => ({ name: m.name, mega: !!m.mega, hp: Math.max(1, Math.round(m.hp)), status: m.status || '', active: x.active[side].includes(m.key), b: Object.entries(m.boosts || {}).filter(([, v]) => v).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + k).join(' ') })));
+      const after = hpAfter;
       lines[lines.length - 1].after = after(nx);
       if (terminal(nx) !== null) { lines.push({ end: terminal(nx) }); break; }
       const rest = Math.max(1, depth - d - 1);
@@ -1670,6 +1673,171 @@ const S = (() => {
       cur = nx;
     }
     return lines;
+  }
+
+  // ---------- Pozicija: safe line every turn + tree of his likely replies ----------
+  // HP (and status / boosts) of everyone still standing on each side, active Pokemon first.
+  function hpAfter(x) {
+    return ['me', 'opp'].map((side) => Object.values(x.mons).filter((m) => m.side === side && m.hp > 0).sort((p, q) => (x.active[side].includes(q.key) ? 1 : 0) - (x.active[side].includes(p.key) ? 1 : 0)).map((m) => ({ name: m.name, mega: !!m.mega, hp: Math.max(1, Math.round(m.hp)), status: m.status || '', active: x.active[side].includes(m.key), b: Object.entries(m.boosts || {}).filter(([, v]) => v).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + k).join(' ') })));
+  }
+  const LUCK_MIN = 0.15, SAFE_TIE = 0.005;
+  // Chance outcomes of one turn: the most likely one (the line follows it) and the others that change the win
+  // chance by more than minDiff ("ako flinch -> ..."), with what happened differently and HP after the turn.
+  function turnLuck(cur, mJ, oJ, rest, ctx, minDiff) {
+    const outs = outcomes(cur, mJ, oJ, ctx.dmg, 2, ctx, 1);
+    if (outs.length < 2) return { luck: [], pMain: 1 };
+    const vals = outs.map((o) => afterTurnValue(o.st, rest - 1, ctx));
+    let m = 0; outs.forEach((o, k) => { if (o.p > outs[m].p) m = k; });
+    const mainEv = new Set(outs[m].ev);
+    const luck = outs.map((o, k) => ({ o, v: vals[k], k })).filter((x) => x.k !== m && x.o.p >= 0.01 && Math.abs(x.v - vals[m]) > minDiff)
+      .sort((a, b) => b.o.p - a.o.p).slice(0, 3)
+      .map((x) => ({ p: x.o.p, v: x.v, ev: x.o.ev.filter((e) => !mainEv.has(e)), after: hpAfter(x.o.st) }));
+    return { luck, pMain: outs[m].p, vMain: vals[m], ev: outs.reduce((a, o, k) => a + o.p * vals[k], 0) };
+  }
+  // How much the turn depends on luck that matters: probability of the outcomes whose win chance differs from
+  // the most likely outcome's (a crit that changes nothing is not luck). 0 = the result doesn't depend on luck.
+  function luckOf(cur, myJ, oppJ, rest, ctx) {
+    const outs = outcomes(cur, myJ, oppJ, ctx.dmg, 2, ctx, 1);
+    if (outs.length < 2) return 0;
+    const vals = outs.map((o) => afterTurnValue(o.st, rest - 1, ctx));
+    let m = 0; outs.forEach((o, k) => { if (o.p > outs[m].p) m = k; });
+    return outs.reduce((a, o, k) => a + (Math.abs(vals[k] - vals[m]) > 0.02 ? o.p : 0), 0);
+  }
+  // From maximin rows ({i, worst, worstJ, bound}): the best guarantee; near-ties (within SAFE_TIE) go to the
+  // move whose turn (against his worst reply) depends less on luck, then to the one that makes more progress
+  // this turn (so a won position isn't stalled with Protect).
+  function pickSafe(cur, mj, oj, list, rest, ctx) {
+    const full = list.filter((x) => !x.bound);
+    if (!full.length) return list[0] || null;
+    const top = Math.max(...full.map((x) => x.worst));
+    const ties = full.filter((x) => x.worst >= top - SAFE_TIE);
+    if (ties.length > 1) ties.forEach((x) => { x.luck = luckOf(cur, mj[x.i], oj[x.worstJ], rest, ctx); x.prog = evalCell(cur, mj[x.i], oj[x.worstJ], ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0); });
+    ties.sort((a, b) => (a.luck || 0) - (b.luck || 0) || (b.prog || 0) - (a.prog || 0) || b.worst - a.worst);
+    return ties[0];
+  }
+  // Worst case of each candidate row over every reply of his (cheap ordering: his likely-best replies first,
+  // stop a row once it can't reach the best guarantee found so far).
+  function maximinRows(cur, mj, oj, cand, cell, ctx) {
+    let gBest = -Infinity; const out = [];
+    for (const i of cand) {
+      const ord = oj.map((x, j) => [j, evalCell(cur, mj[i], x, ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0)]).sort((a, b) => a[1] - b[1]).map(([j]) => j);
+      let worst = Infinity, wj = -1, cut = false;
+      for (const j of ord) { const v = cell(i, j); if (v < worst) { worst = v; wj = j; } if (worst < gBest - SAFE_TIE) { cut = true; break; } }
+      out.push({ i, worst, worstJ: wj, bound: cut });
+      if (!cut && worst > gBest) gBest = worst;
+      if (ctx.deadline && Date.now() > ctx.deadline) break;
+    }
+    return out;
+  }
+  const lineOpts = (ctx) => ({ dmg: ctx.dmg, predictSwitch: false, inner: true });
+  // Next turn of the safe line: my maximin move (vs his realistic options) and his worst reply for me.
+  function safeStep(cur, rest, ctx) {
+    const mj = jointActions(cur, 'me', lineOpts(ctx)), oj = jointActions(cur, 'opp', lineOpts(ctx));
+    if (!mj.length || !oj.length) return null;
+    const res = solveRootExact(cur, mj, oj, rest, ctx, {});
+    if (!res.sol) return null;
+    const vsEq = new Map(res.R.map((i) => [i, res.C.reduce((a, j, k) => a + res.sol.y[k] * res.cell(i, j), 0)]));
+    const cand = [...res.R].sort((a, b) => vsEq.get(b) - vsEq.get(a)).slice(0, 6);
+    const s = pickSafe(cur, mj, oj, maximinRows(cur, mj, oj, cand, res.cell, ctx), rest, ctx);
+    if (!s) return null;
+    return { mJ: mj[s.i], oJ: oj[s.worstJ], guar: s.worst };
+  }
+  // Next turn of a tree branch: my best move against his likely options (equilibrium blended with habits),
+  // and his most likely option.
+  function modelStep(cur, rest, ctx) {
+    const mj = jointActions(cur, 'me', lineOpts(ctx)), oj = jointActions(cur, 'opp', lineOpts(ctx));
+    if (!mj.length || !oj.length) return null;
+    const res = solveRootExact(cur, mj, oj, rest, ctx, {});
+    if (!res.sol) return null;
+    const pw = priorWeights(cur, 'opp', res.C.map((j) => oj[j]), ctx.P, ctx.dmg);
+    const bl = ctx.blend == null ? 0.5 : ctx.blend;
+    const model = res.C.map((_, k) => (1 - bl) * res.sol.y[k] + bl * pw[k]);
+    let bi = res.R[0], bv = -Infinity;
+    for (const i of res.R) { const v = res.C.reduce((a, j, k) => a + model[k] * res.cell(i, j), 0); if (v > bv) { bv = v; bi = i; } }
+    let kk = 0; model.forEach((p, k) => { if (p > model[kk]) kk = k; });
+    return { mJ: mj[bi], oJ: oj[res.C[kk]], value: bv, pOpp: model[kk] };
+  }
+  // A line of play from st: the given first turn, then each turn chosen by mode ('safe' or 'model').
+  // Every turn: moves, log, HP after, chance branches that change the win chance by more than ctx.luckMin.
+  function followLine(st, mJ, oJ, depth, ctx, turns, mode, first) {
+    const lines = [];
+    let cur = st, info = first || {};
+    const minDiff = ctx.luckMin == null ? LUCK_MIN : ctx.luckMin;
+    for (let d = 0; d < turns; d++) {
+      const rest = Math.max(1, depth - d);
+      let bb = null; for (const b of branches(cur, mJ, oJ)) if (!bb || b.p > bb.p) bb = b;
+      const r = simulate(cur, mJ, oJ, ctx.dmg, bb ? bb.miss : null, true);
+      const tl = turnLuck(cur, mJ, oJ, rest, ctx, minDiff);
+      lines.push({ me: describe(cur, 'me', mJ), opp: describe(cur, 'opp', oJ), log: r.log, value: info.value != null ? info.value : null, guar: info.guar != null ? info.guar : null, pOpp: info.pOpp != null ? info.pOpp : null, mixMe: [], mixOpp: [], chance: bb && bb.p < 0.999 ? { p: bb.p, ev: bb.ev } : null, luck: tl.luck, after: hpAfter(r.st) });
+      let nx = r.st;
+      if (terminal(nx) !== null) { lines.push({ end: terminal(nx) }); break; }
+      const nrest = Math.max(1, depth - d - 1);
+      const rm = replOptions(nx, 'me'), ro = replOptions(nx, 'opp');
+      if ((rm[0] && rm[0].length) || (ro[0] && ro[0].length)) {
+        let bestA = null;
+        for (const a of rm) { let worst = Infinity; for (const b of ro) { const v = nodeValue(applyRepl(nx, a, b, null), nrest, ctx); if (v < worst) worst = v; } if (!bestA || worst > bestA.v) bestA = { a, v: worst }; }
+        let bo = null;
+        for (const b of ro) { const v = nodeValue(applyRepl(nx, bestA.a, b, null), nrest, ctx); if (!bo || v < bo.v) bo = { b, v }; }
+        const lg = [];
+        nx = applyRepl(nx, bestA.a, bo.b, lg);
+        lines[lines.length - 1].log.push(...lg);
+        lines[lines.length - 1].after = hpAfter(nx);
+      }
+      if (d === turns - 1) break;
+      if (ctx.deadline && Date.now() > ctx.deadline) { lines.push({ cut: true }); break; }
+      const step = mode === 'safe' ? safeStep(nx, nrest, ctx) : modelStep(nx, nrest, ctx);
+      if (!step) break;
+      mJ = step.mJ; oJ = step.oJ; info = step;
+      cur = nx;
+    }
+    return lines;
+  }
+  // The two things Pozicija shows after the search (b = endgameExact result, ctx = search context with dmg):
+  //  safe: the safe move (maximin, tie -> less luck) and the line where every turn I play my safe move and he
+  //        plays his best reply to it;
+  //  tree: my best move against his 2-3 likely replies (or the ones the user picked), and for each reply what
+  //        happens this turn and the next 2 turns (my best move vs his most likely), with luck branches.
+  function planTree(st, mine, theirs, b, ctx, opts) {
+    opts = opts || {};
+    const out = {};
+    const ms = opts.ms || 30000, t0 = Date.now();
+    const sub = (share) => ({ ...ctx, cut: false, open: false, deadline: Math.min(t0 + ms, Date.now() + ms * share) });
+    if (!opts.treeOnly && b.maximin && b.maximin.length) {
+      const s = pickSafe(st, mine, theirs, b.maximin, b.d, ctx);
+      out.safe = { i: s.i, j: s.worstJ, guar: s.worst, luck: s.luck || 0, line: followLine(st, mine[s.i], theirs[s.worstJ], b.d, sub(0.5), opts.safeTurns || 8, 'safe', { guar: s.worst }) };
+    }
+    const c = sub(1);
+    const bl = ctx.blend == null ? 0.5 : ctx.blend;
+    const pri = priorWeights(st, 'opp', b.cols.map((j) => theirs[j]), ctx.P, ctx.dmg);
+    const model = b.cols.map((_, k) => (1 - bl) * b.eqY[k] + bl * pri[k]);
+    let reps;
+    if (opts.replies && opts.replies.length) reps = opts.replies.map((j) => ({ j, p: b.cols.includes(j) ? model[b.cols.indexOf(j)] : 0, picked: true }));
+    else reps = b.cols.map((j, k) => ({ j, p: model[k] })).sort((x, y) => y.p - x.p).filter((x, n) => n === 0 || x.p > 0.03).slice(0, opts.nReplies || 3);
+    const tot = reps.reduce((a, x) => a + x.p, 0);
+    reps.forEach((x) => { x.w = opts.replies && opts.replies.length ? 1 / reps.length : tot > 0 ? x.p / tot : 1 / reps.length; });
+    const cellAt = (i, j) => {
+      const k = b.cols.indexOf(j), r = b.rows.get(i);
+      if (r && k >= 0) return r[k];
+      let v = 0; for (const o of outcomes(st, mine[i], theirs[j], c.dmg, c.Droot == null ? 2 : c.Droot, c, c.Eroot == null ? 1 : c.Eroot)) v += o.p * afterTurnValue(o.st, b.d - 1, c); return v;
+    };
+    const rowsIdx = [...new Set([...b.rows.keys(), ...(opts.mine || [])])];
+    const evs = [];
+    for (const i of rowsIdx) { evs.push([i, reps.reduce((a, x) => a + x.w * cellAt(i, x.j), 0)]); if (c.deadline && Date.now() > c.deadline) break; }
+    if (!evs.length) return out;
+    // near-ties: the move that makes more progress this turn against his likely replies
+    const xvTop = Math.max(...evs.map((e) => e[1]));
+    const prog = (i) => reps.reduce((a, x) => a + x.w * evalCell(st, mine[i], theirs[x.j], c.dmg, c.W, c.keys, c.base, 1, 0), 0);
+    const ties = evs.filter((e) => e[1] >= xvTop - SAFE_TIE);
+    const [X, xv] = ties.length > 1 ? ties.map((e) => [e[0], e[1], prog(e[0])]).sort((a, b) => b[2] - a[2])[0] : ties[0];
+    out.tree = { i: X, ev: xv, replies: reps.map((x) => ({ j: x.j, p: x.p, w: x.w, picked: !!x.picked, v: cellAt(X, x.j) })) };
+    // every reply gets its share of the remaining time
+    for (let n = 0; n < out.tree.replies.length; n++) {
+      const x = out.tree.replies[n];
+      const left = Math.max(500, (c.deadline || Date.now() + 10000) - Date.now());
+      const cc = { ...c, cut: false, deadline: Date.now() + left / (out.tree.replies.length - n) };
+      x.line = followLine(st, mine[X], theirs[x.j], b.d, cc, opts.treeTurns || 3, 'model', { value: x.v });
+    }
+    return out;
   }
 
   // Rank my options: vs equilibrium mix, worst case, robustness over plausible opponent options.
@@ -1767,6 +1935,6 @@ const S = (() => {
     const tot = n('me') + n('opp');
     return tot <= 2 ? 12 : tot <= 3 ? 8 : tot <= 4 ? 5 : 4;
   }
-  return { endgameExact, endgameExactPar, makeCellWorker, principalLineExact, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
+  return { endgameExact, endgameExactPar, makeCellWorker, principalLineExact, planTree, followLine, safeStep, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
 })();
 // ==SOLVER END==
