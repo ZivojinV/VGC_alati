@@ -855,6 +855,8 @@ function init() {
   $('x-copy').addEventListener('click', () => copy($('x-input').value, $('x-msg')));
 }
 
+// hook for tools and tests (truth/extract.mjs, t/*.mjs): the app runs as a module, so nothing is global
+window.__vgc = { store, R, S, L, $, renderReplay, buildSolverState, regForWorker, get lastReplay() { return lastReplay; } };
 init();
 loadLibs().then(() => {
   ready = true;
