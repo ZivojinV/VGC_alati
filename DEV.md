@@ -2,6 +2,14 @@
 
 Sve je čist JavaScript, bez zavisnosti za solver. `solver.js` je jedan IIFE (`const S = (() => { ... })()`), koji se u browseru izvršava u Web Workeru, a u testovima kroz `new Function(...)`.
 
+## Prioritet od 3. dec 2026: samo endgame engine
+Plan i kriterijumi: `docs/endgame-plan.md`.
+- **Endgame** je pozicija koja može da se reši do kraja partije; broj Pokemona to sam ne određuje.
+- **Rešeno** znači da u stablu nema nijednog otvorenog čvora (`full`). Sve ostalo je **procena** (dubina X) i tako se i prikazuje.
+- U endgame režimu nema heurističkog lista (rollout + logistička ocena se ne koriste za konačan rezultat).
+- Mehanike se proveravaju prema Showdown simulatoru (`pokemon-showdown`, mod `champions`), a pretraga prema brute force-u.
+- Ubrzanja ne smeju da promene vrednosti (bench potpis, `test-endgame.mjs`).
+
 ## Pokretanje
 ```
 node bench.mjs                 # benchmark: vreme po dubini, broj simulacija

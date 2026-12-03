@@ -1,5 +1,5 @@
 // Overnight batch: every turn of every replay solved with the exact solver (same code as the app, no browser).
-//   [OUT=results] node tools/batch-analyze.mjs [folder=replays] [--nick zileu] [--workers N] [--small ms] [--big ms] [--line ms] [--only text] [--turns 3,5] [--heap MB]
+//   [OUT=results] node tools/batch-analyze.mjs [folder=replays] [--nick zileu] [--workers N] [--small ms] [--big ms] [--line ms] [--only text] [--turns 3,5] [--heap MB] [--cap ×]
 // Per turn: position before the turn (spreads inferred from damage like the app) → exact search (iterative deepening
 // until the time limit, result of the last finished depth): safe move (maximin), equilibrium, value of the move
 // you actually played, main line with HP after every turn.
@@ -15,7 +15,7 @@ const ROOT = new URL('..', import.meta.url);
 const OUT = new URL((process.env.OUT || 'results').replace(/\/?$/, '/'), ROOT);
 
 function args() {
-  const a = process.argv.slice(2), o = { heap: 1400, folder: 'replays', nick: 'zileu', workers: Math.max(1, os.cpus().length - 2), small: 180000, big: 720000, line: 15000, only: '', turns: null };
+  const a = process.argv.slice(2), o = { cap: 1, heap: 1400, folder: 'replays', nick: 'zileu', workers: Math.max(1, os.cpus().length - 2), small: 180000, big: 720000, line: 15000, only: '', turns: null };
   for (let k = 0; k < a.length; k++) {
     const x = a[k];
     if (x === '--nick') o.nick = a[++k];
@@ -25,6 +25,7 @@ function args() {
     else if (x === '--line') o.line = +a[++k];
     else if (x === '--only') o.only = a[++k];
     else if (x === '--heap') o.heap = +a[++k];
+    else if (x === '--cap') o.cap = +a[++k];
     else if (x === '--turns') o.turns = a[++k].split(',').map(Number);
     else o.folder = x;
   }
@@ -62,7 +63,7 @@ async function main() {
       const [am, ao] = [alive('me'), alive('opp')];
       if (am > 4 || ao > 4) continue;
       const budget = Math.max(am, ao) <= 2 ? o.small : o.big;
-      jobs.push({ file: f, folder: o.folder, nick: o.nick, N, size: `${am}v${ao}`, budget, line: o.line, heap: o.heap });
+      jobs.push({ file: f, folder: o.folder, nick: o.nick, N, size: `${am}v${ao}`, budget, line: o.line, heap: o.heap, cap: o.cap });
     }
     fs.writeFileSync(rf, JSON.stringify(doc, null, 1));
   }
@@ -123,7 +124,7 @@ function solveTurn(job) {
   const dmg = A.makeDmg(reg), cfg = A.solverCfg();
   const blend = cfg.P.blend != null ? cfg.P.blend : S.DEFAULT_P.blend;
   const mine = S.jointActions(st, 'me', { dmg, predictSwitch: false }), theirs = S.jointActions(st, 'opp', { dmg, predictSwitch: false });
-  const ctx = { dmg, W: cfg.W, keys: cfg.keys, P: cfg.P, blend, K: 6, base: S.score(st, cfg.W, cfg.keys), nodes: 0, sims: 0, deadline: 0, Droot: 2, Dinner: 1, win: true, Eroot: cfg.W.sporedneDubina != null ? cfg.W.sporedneDubina : 1, Einner: 0 };
+  const ctx = { dmg, W: cfg.W, keys: cfg.keys, P: cfg.P, blend, K: 6, base: S.score(st, cfg.W, cfg.keys), nodes: 0, sims: 0, deadline: 0, Droot: 2, Dinner: 1, win: true, Eroot: cfg.W.sporedneDubina != null ? cfg.W.sporedneDubina : 1, Einner: 0, capScale: job.cap || 1 };
   const oS = me === 'p1' ? 'p2' : 'p1';
   const myIdx = A.matchJoint(mine, A.actualJoint(rp, job.N, me, st, 'me'));
   const oppIdx = A.matchJoint(theirs, A.actualJoint(rp, job.N, oS, st, 'opp'));

@@ -3,5 +3,8 @@
     "@pkmn/dex": "^0.11.0",
     "@smogon/calc": "^0.11.0",
     "playwright": "^1.65.1"
+  },
+  "devDependencies": {
+    "pokemon-showdown": "^0.11.11"
   }
 }
