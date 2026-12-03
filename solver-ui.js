@@ -60,20 +60,23 @@ function volTxt(m) {
   if (m.yawn) t.push('Yawn');
   return t;
 }
+// Champions move changes not in the dex data (1.3.0, Dec 2026; Showdown data/mods/champions/moves.ts)
+const CHAMPIONS_MOVES = { 'Rock Slide': { accuracy: 95, flinch: 20 }, 'Screech': { accuracy: 100 }, 'Metal Sound': { accuracy: 100 }, 'Steel Wing': { accuracy: 100 }, 'Frost Breath': { accuracy: 100 } };
 function solverMoves(info) {
   return info.moves.map((n) => {
     const d = Dex.moves.get(n);
+    const ch = CHAMPIONS_MOVES[d.name] || {};
     const raw = d.secondaries || (d.secondary ? [d.secondary] : []);
     const sec = raw.map((x) => {
       const o = { chance: x.chance || 100 };
       if (x.status) o.status = x.status;
-      if (x.volatileStatus === 'flinch') o.flinch = 1;
+      if (x.volatileStatus === 'flinch') { o.flinch = 1; if (ch.flinch) o.chance = ch.flinch; }
       if (x.volatileStatus === 'confusion') o.conf = 1;
       if (x.boosts) o.boosts = { ...x.boosts };
       if (x.self && x.self.boosts) o.self = { ...x.self.boosts };
       return o;
     }).filter((o) => o.status || o.flinch || o.conf || o.boosts || o.self);
-    return { name: d.name, type: d.type, category: d.category, target: d.target, priority: d.priority || 0, accuracy: d.accuracy, contact: !!(d.flags && d.flags.contact), sound: !!(d.flags && d.flags.sound), sec, critRatio: d.critRatio || 1, willCrit: !!d.willCrit };
+    return { name: d.name, type: d.type, category: d.category, target: d.target, priority: d.priority || 0, accuracy: ch.accuracy || d.accuracy, contact: !!(d.flags && d.flags.contact), sound: !!(d.flags && d.flags.sound), sec, critRatio: d.critRatio || 1, willCrit: !!d.willCrit };
   });
 }
 // Build solver state at the start of turn N, from my perspective (pSide = 'p1'|'p2').

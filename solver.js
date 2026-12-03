@@ -147,6 +147,7 @@ const S = (() => {
       if (log) log.push(`${m.name} Intimidate`);
     }
     if (WEATHER_AB[a]) setWeather(st, m, WEATHER_AB[a], log);
+    if (a === 'Special Order') applyBoosts(st, m, { spa: 1 }, false, null);
     if (TERRAIN_AB[a]) { st.terrain = TERRAIN_AB[a]; st.terrainLeft = hasItem(m, 'Terrain Extender') ? 8 : 5; if (log) log.push(`${st.terrain} Terrain`); }
   }
 
@@ -190,6 +191,8 @@ const S = (() => {
       const atk = !!mega === !!m.mega ? m : (megaAtk || (megaAtk = { ...m, mega: true }));
       const a2 = ab(ally);
       if (a2 === 'Stamina') return true;
+      if (a2 === 'Water Compaction' && mv.type === 'Water') return true;
+      if (hasItem(ally, 'Weakness Policy') && !ally.itemGone) { const r = o.dmg({ atk, def: ally, move: mv, spread: false, hh: false, st, defSide: side }); if (r && r.pct && r.eff > 1) return true; }
       if ((a2 === 'Lightning Rod' && mv.type === 'Electric') || (a2 === 'Storm Drain' && mv.type === 'Water')) return true;
       if (a2 === 'Contrary' && (mv.sec || []).some((x) => x.boosts && Object.values(x.boosts).some((v) => v < 0))) return true;
       if (ally.hp >= 100 && hasItem(ally, 'Focus Sash')) return false;
@@ -207,6 +210,7 @@ const S = (() => {
       if (locked && mv.name !== locked) { prune('Choice lock'); continue; }
       if (enc && mv.name !== enc) { prune('Encore'); continue; }
       if (m.taunt > 0 && mv.category === 'Status') { prune('Taunt'); continue; }
+      if (mv.category === 'Status' && hasItem(m, 'Assault Vest')) { prune('Assault Vest'); continue; }
       if (m.disabled && m.disabled.move === mv.name) { prune('Disable'); continue; }
       if (anyImprison && imprisoned(st, m, mv.name)) { prune('Imprison'); continue; }
       if (mv.name === 'Fake Out' && !m.fakeOutOK) { prune('Fake Out posle prvog turna'); continue; }
@@ -332,6 +336,7 @@ const S = (() => {
       m.mega = true; st.sides[a.side].canMega = false;
       if (log) log.push(`Mega ${m.megaForm.name}`);
       const wa = WEATHER_AB[m.megaForm.ability]; if (wa) setWeather(st, m, wa, null);
+      if (m.megaForm.ability === 'Special Order') applyBoosts(st, m, { spa: 1 }, false, null);
     }
     // 3) moves, dynamic order
     const queue = Object.entries(chosen).filter(([, a]) => a.kind === 'move').map(([k, a]) => ({ k, a }));
@@ -415,6 +420,7 @@ const S = (() => {
       if (m.status === 'tox' && a !== 'Poison Heal') { m.toxN = Math.min(15, (m.toxN || 0) + 1); m.hp -= 6.25 * m.toxN; }
       if ((m.status === 'psn' || m.status === 'tox') && a === 'Poison Heal') m.hp = Math.min(100, m.hp + 12.5);
       if (alive(m) && hasItem(m, 'Leftovers')) m.hp = Math.min(100, m.hp + 6.25);
+      for (const [orb, s] of [['Flame Orb', 'brn'], ['Toxic Orb', 'tox']]) if (alive(m) && hasItem(m, orb) && canStatus(st, m, s, null, orb)) inflict(m, s, log, orb);
       if (alive(m) && st.terrain === 'Grassy' && grounded(m)) m.hp = Math.min(100, m.hp + 6.25);
       if (alive(m) && m.seed && a !== 'Magic Guard') {
         const d = Math.min(12.5, m.hp); m.hp -= 12.5;
@@ -824,6 +830,8 @@ const S = (() => {
         sitrus(t);
         if (['Emergency Exit', 'Wimp Out'].includes(ab(t)) && before >= 50 && t.hp < 50 && tSide !== side) emergencyExit(st, t, L);
         if (ab(t) === 'Stamina') applyBoosts(st, t, { def: 1 }, false, null);
+        if (ab(t) === 'Water Compaction' && mv.type === 'Water') applyBoosts(st, t, { def: 2 }, false, null);
+        if (hasItem(t, 'Weakness Policy') && r.eff > 1) { applyBoosts(st, t, { atk: 2, spa: 2 }, false, null); t.itemGone = true; t.unburdenOn = true; if (L) L.push(`${t.name} Weakness Policy`); }
         if (mv.name === 'Fake Out' && !c.moved[t.key] && ab(t) !== 'Inner Focus' && !hasItem(t, 'Covert Cloak')) c.flinch[t.key] = true;
         if ((tSide !== side || a.ally) && ab(m) !== 'Sheer Force' && !hasItem(t, 'Covert Cloak') && ab(t) !== 'Shield Dust') secondaryOn(st, m, t, mv, c, L);
         if ((mv.type === 'Fire' || mv.name === 'Scald' || mv.name === 'Scorching Sands') && t.status === 'frz') { t.status = ''; if (L) L.push(`${t.name} se odmrzao`); }

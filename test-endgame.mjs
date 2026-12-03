@@ -25,6 +25,29 @@ function solve({ st, reg }, ms, mustMe) {
 }
 
 const TESTS = {
+  // Reg M-D: Champions move changes, new Mega abilities and newly legal items in the simulator
+  md() {
+    const parse = (t) => A.L.parseSets(t)[0];
+    const heat = parse("Heatran @ Heatranite\nAbility: Flash Fire\nModest Nature\n- Heat Wave\n- Earth Power\n- Flash Cannon\n- Protect");
+    const tats = parse("Tatsugiri @ Tatsugirinite\nAbility: Commander\nModest Nature\n- Draco Meteor\n- Muddy Water\n- Icy Wind\n- Protect");
+    const wp = parse("Dondozo @ Weakness Policy\nAbility: Unaware\nImpish Nature\n- Wave Crash\n- Order Up\n- Earthquake\n- Protect");
+    const orb = parse("Zangoose @ Toxic Orb\nAbility: Toxic Boost\nJolly Nature\n- Facade\n- Close Combat\n- Quick Attack\n- Protect");
+    const av = parse("Flygon @ Assault Vest\nAbility: Levitate\nJolly Nature\n- Earthquake\n- Dragon Claw\n- U-turn\n- Protect");
+    const pos = position([[mine('Milotic'), 'a', 100], [mine('Tyranitar'), 'b', 100], [heat, 'bench', 100]], [[wp, 'a', 100], [orb, 'b', 100], [tats, 'bench', 100], [av, 'bench', 100]], { me: { canMega: true }, opp: { canMega: true } });
+    const { st, reg } = pos, dmg = A.makeDmg(reg);
+    const by = (n) => Object.values(st.mons).find((m) => m.name.startsWith(n));
+    const rs = by('Tyranitar').moves.find((m) => m.name === 'Rock Slide');
+    assert.equal(rs.accuracy, 95, 'Rock Slide 95% accuracy'); assert.equal(rs.sec.find((x) => x.flinch).chance, 20, 'Rock Slide 20% flinch');
+    assert.equal(by('Heatran').megaForm.ability, 'Water Compaction', 'Mega Heatran: Water Compaction');
+    assert.equal(by('Tatsugiri').megaForm.ability, 'Special Order', 'Mega Tatsugiri: Special Order');
+    // Milotic Scald into Dondozo (Weakness Policy, not super effective: nothing) and Tyranitar Low Kick? no: use an SE hit
+    const mj = S.jointActions(st, 'me', { dmg }), oj = S.jointActions(st, 'opp', { dmg });
+    const find = (list, side, txt) => list.find((j) => S.describe(st, side, j) === txt);
+    const r1 = S.simulate(st, find(mj, 'me', 'Milotic: Scald → Dondozo + Tyranitar: Protect'), find(oj, 'opp', 'Dondozo: Protect + Zangoose: Protect'), dmg, null, true);
+    assert.equal(r1.st.mons[by('Zangoose').key].status, 'tox', 'Toxic Orb at the end of the turn');
+    const avMon = by('Flygon'); assert.ok(!S.monActions({ ...st, active: { ...st.active, opp: [avMon.key, st.active.opp[1]] } }, 'opp', 0, { dmg }).some((a) => a && a.move === 'Protect'), 'Assault Vest: no Protect');
+    console.log('md ok');
+  },
   // Self-KO for a free switch-in (the user's game, solved by hand): his Tailwind has 1 turn left and he wants to
   // Protect Staraptor to set Tailwind again. Tyranitar KOs its own Excadrill (28%): whatever he does, Scarf
   // Indeedee comes in for free (Psychic Terrain + Expanding Force) and wins.

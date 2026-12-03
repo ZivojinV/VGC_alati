@@ -402,6 +402,10 @@ function teamGet(k, def) { const v = store.get(k + '#' + TEAMS.cur, null); if (v
 function teamSet(k, v) { store.set(k + '#' + TEAMS.cur, v); }
 // ---------- Custom species (new Pokemon / Megas the library does not know yet) ----------
 let CUSTOM = { byName: {}, byStone: {}, roster: new Set() };
+// Champions Mega abilities that differ from the main-series data (Reg M-D, Showdown data/pokedex.ts)
+// Reg M-D (2 Dec 2026 – 3 Mar 2027): everything legal in M-A..M-C stays legal, plus these (were banned in M-C)
+const MD_NEW = ['# Reg M-D: novi (2. dec 2026)', 'Grumpig', 'Flygon', 'Zangoose', 'Seviper', 'Kecleon', 'Regirock', 'Regice', 'Registeel', 'Regigigas', 'Regieleki', 'Regidrago', 'Latias', 'Latios', 'Porygon-Z', 'Heatran', 'Cryogonal', 'Cobalion', 'Terrakion', 'Virizion', 'Greninja-Bond', 'Grafaiai', 'Flamigo', 'Dondozo', 'Tatsugiri'];
+const CHAMPIONS_MEGA_AB = { 'Heatran-Mega': 'Water Compaction', 'Tatsugiri-Mega': 'Special Order', 'Tatsugiri-Curly-Mega': 'Special Order', 'Tatsugiri-Droopy-Mega': 'Special Order', 'Tatsugiri-Stretchy-Mega': 'Special Order' };
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 function parseCustom(text) {
   const out = { byName: {}, byStone: {}, roster: new Set(), errors: [] };
@@ -454,7 +458,8 @@ async function loadLibs() {
 }
 
 // ---------- Set resolution ----------
-const isMegaSpecies = (s) => /^Mega/.test(s.forme || '') || !!s.isMega;
+// "Mega", "Mega-X", but also forms like Tatsugiri "Curly-Mega"
+const isMegaSpecies = (s) => /(^|-)Mega(-|$)/.test(s.forme || '') || !!s.isMega;
 function megaFromStone(sp, itemName) {
   if (!itemName) return null;
   const cs = CUSTOM.byStone[L.toID(itemName)];
@@ -483,7 +488,7 @@ function resolveSet(set, opts = {}) {
   info.label = set.nickname || sp.name;
   info.mega = isMegaSpecies(sp);
   info.baseAbility = set.ability || '';
-  info.ability = info.mega ? sp.abilities[0] : (set.ability || sp.abilities[0]);
+  info.ability = info.mega ? (CHAMPIONS_MEGA_AB[sp.name] || sp.abilities[0]) : (set.ability || sp.abilities[0]);
   info.item = set.item || '';
   info.nature = set.nature || 'Hardy';
   if (!set.nature) info.warnings.push('Nature nije naveden (računa se neutralno)');
@@ -740,7 +745,9 @@ function regApplyInputs() {
   const mc = (k, d) => store.get(k + '@M-C', null) ?? store.get(k, d);
   $('x-input').value = regGet('meta', null) ?? mc('meta', DEFAULT_META);
   $('s-extra').value = regGet('speed-extra', null) ?? mc('speed-extra', DEFAULT_SPEED_EXTRA);
-  $('x-custom').value = regGet('custom', null) ?? mc('custom', '');
+  // a regulation without its own list starts from M-C's; M-D adds its 24 new Pokemon (only when M-C has a list: empty = no check)
+  const base = mc('custom', ''), NL = String.fromCharCode(10);
+  $('x-custom').value = regGet('custom', null) ?? (REG.cur === 'M-D' && base.trim() ? base.trimEnd() + NL + MD_NEW.join(NL) + NL : base);
   $('h-reg').textContent = 'Reg ' + REG.cur; $('x-regname').textContent = REG.cur;
   document.title = 'VGC alati · Reg ' + REG.cur;
 }
