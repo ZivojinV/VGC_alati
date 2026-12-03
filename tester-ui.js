@@ -129,16 +129,18 @@ function mkGoal(me, tgt, move, kind, pct, tSpMode, o = {}) {
   Object.defineProperty(g, 'label', { enumerable: true, get: () => goalLabel(g) });
   return g;
 }
+// weather / terrain the goal is computed in (the attacker's own, e.g. Grassy Surge → Grassy Terrain)
+const fieldTxt = (c) => [c.terrain && ` u ${c.terrain} Terrainu`, c.weather && ` u ${c.weather}`].filter(Boolean).join(',');
 function goalLabel(g) {
   const k = g.kind === 'pct' ? `najmanje ${g.pct}%` : GOAL_KINDS[g.kind];
-  return `${stageTxt(g.aStage, g.stat)}${g.move} → ${g.tgt.label}${manualTag(g.tgt)}${g.tgt.item ? ' @ ' + g.tgt.item : ''}${g.dStage ? ` (njegov ${stg(g.dStage)} ${STAT_NAME[g.dStat]})` : ''}: ${k}${g.tSpMode === 'max' ? ' (max bulk)' : ' (turnirski spread)'}`;
+  return `${stageTxt(g.aStage, g.stat)}${g.move} → ${g.tgt.label}${manualTag(g.tgt)}${g.tgt.item ? ' @ ' + g.tgt.item : ''}${g.dStage ? ` (njegov ${stg(g.dStage)} ${STAT_NAME[g.dStat]})` : ''}${fieldTxt(g.cond)}: ${k}${g.tSpMode === 'max' ? ' (max bulk)' : ' (turnirski spread)'}`;
 }
 function goalHit(me, g, aSp, defInfo) { return calcWith({ atkInfo: me, aSp, aBoosts: g.aStage ? { [g.stat]: g.aStage } : {}, defInfo: defInfo || g.tgt, dSp: g.tSp, dBoosts: g.dStage ? { [g.dStat]: g.dStage } : {}, moveName: g.move, cond: g.cond }); }
 // result line, e.g. "+1 Atk Flare Blitz → 32 HP / 4 Def Incineroar: 100.0–118.0% → OHKO ✓"
 function goalLine(me, g, aSp) {
   const c = goalCheck(me, g, aSp), sp = g.tSp || {};
   const want = g.kind === 'pct' ? `≥${g.pct}%` : g.kind === 'ohko' ? 'OHKO' : '2HKO';
-  return { ok: c.ok, text: `${stageTxt(g.aStage, g.stat)}${g.move} → ${sp.hp || 0} HP / ${sp[g.dStat] || 0} ${STAT_NAME[g.dStat]} ${g.tgt.label}${manualTag(g.tgt)}${g.dStage ? ` (${stg(g.dStage)} ${STAT_NAME[g.dStat]})` : ''}: ${c.text} → ${want}` };
+  return { ok: c.ok, text: `${stageTxt(g.aStage, g.stat)}${g.move} → ${sp.hp || 0} HP / ${sp[g.dStat] || 0} ${STAT_NAME[g.dStat]} ${g.tgt.label}${manualTag(g.tgt)}${g.dStage ? ` (${stg(g.dStage)} ${STAT_NAME[g.dStat]})` : ''}${fieldTxt(g.cond)}: ${c.text} → ${want}` };
 }
 
 // ---------- Speed goals: outspeed X (both sides: stage, Tailwind, Scarf, paralysis) ----------
@@ -180,7 +182,11 @@ function minOffense(me, goals) {
   const need = { atk: 0, spa: 0 };
   for (const g of goals) {
     const at = (x) => { const sp = zeroSp(); sp[g.stat] = x; return goalCheck(me, g, sp).ok; };
-    if (!at(SP_MAX)) return { error: `Nedostižno ni sa 32 ${g.stat === 'atk' ? 'Atk' : 'SpA'}: ${g.label}` };
+    if (!at(SP_MAX)) {
+      // how close 32 gets: the range and the calc's KO chance
+      const sp = zeroSp(); sp[g.stat] = SP_MAX; const c = goalCheck(me, g, sp), r = goalHit(me, g, sp);
+      return { error: `Nedostižno ni sa 32 ${g.stat === 'atk' ? 'Atk' : 'SpA'}: ${g.label}. Sa 32: ${c.text}${r && r.ko ? ' (' + r.ko + ')' : ''}.`, hint: g.kind === 'ohko' ? 'Sigurni OHKO znači i najniži roll. Ako ti je dovoljna šansa, stavi cilj "najmanje %" (npr. 95%) ili 2HKO.' : '' };
+    }
     let lo = -1, hi = SP_MAX;
     if (at(0)) hi = 0; else { lo = 0; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at(mid)) hi = mid; else lo = mid; } }
     need[g.stat] = Math.max(need[g.stat], hi);
