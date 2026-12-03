@@ -1,6 +1,7 @@
 import fs from 'fs';
 const team = fs.readFileSync('team.txt','utf8');
 const meta = fs.readFileSync('meta-sets.txt','utf8');
+const metaMD = fs.readFileSync('meta-sets-md.txt','utf8');
 let html = fs.readFileSync('app.html','utf8');
 const workerSrc = fs.readFileSync('worker-src.js','utf8')
   .replace('/*LOGIC*/', () => fs.readFileSync('logic.js','utf8'))
@@ -22,6 +23,7 @@ html = html.replace('/*CALCCORE*/', () => fs.readFileSync('calc-core.js','utf8')
   .replace('/*DRILLUI*/', () => fs.readFileSync('drill-ui.js','utf8'))
   .replace('/*SHEETUI*/', () => fs.readFileSync('sheet-ui.js','utf8'))
   .replace('/*TEAM*/', () => JSON.stringify(team))
+  .replace('/*METAMD*/', () => JSON.stringify(metaMD))
   .replace('/*META*/', () => JSON.stringify(meta))
   .replace('/*WORKERSRC*/', () => JSON.stringify(workerSrc).replace(/<\//g, '<\\/'));
 fs.mkdirSync('dist',{recursive:true});

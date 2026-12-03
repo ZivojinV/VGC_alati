@@ -13,7 +13,7 @@ export function appSource() {
   if (cut < 0) throw new Error('app.html: init()/loadLibs() not found');
   mod = mod.slice(0, cut);
   const sub = { LOGIC: 'logic.js', REPLAY: 'replay.js', SOLVER: 'solver.js', CALCCORE: 'calc-core.js', REPLAYUI: 'replay-ui.js', SOLVERUI: 'solver-ui.js', TRAINERUI: 'trainer-ui.js', PLANSUI: 'plans-ui.js', TESTERUI: 'tester-ui.js', CHECKLISTUI: 'checklist-ui.js', DISAGREEUI: 'disagree-ui.js', LIBRARYUI: 'library-ui.js', POSITIONUI: 'position-ui.js', DRILLUI: 'drill-ui.js', SHEETUI: 'sheet-ui.js' };
-  const fill = (s) => s.replace(/\/\*([A-Z]+)\*\//g, (m, k) => k === 'TEAM' ? JSON.stringify(read('team.txt')) : k === 'META' ? JSON.stringify(read('meta-sets.txt')) : k === 'WORKERSRC' ? '""' : sub[k] ? read(sub[k]) : m);
+  const fill = (s) => s.replace(/\/\*([A-Z]+)\*\//g, (m, k) => k === 'TEAM' ? JSON.stringify(read('team.txt')) : k === 'META' ? JSON.stringify(read('meta-sets.txt')) : k === 'METAMD' ? JSON.stringify(read('meta-sets-md.txt')) : k === 'WORKERSRC' ? '""' : sub[k] ? read(sub[k]) : m);
   return fill(classic) + '\n' + fill(mod) + `
 // ---- Node hook: libraries in, the same flow as loadLibs().then(...) without rendering ----
 C = __calc; Dex = __dex; GEN = C.Generations.get(9);
@@ -49,8 +49,10 @@ function domStub() {
   const window = { addEventListener() {}, location: { hash: '' } };
   return { document, localStorage, window, location: window.location, navigator: { hardwareConcurrency: 1 } };
 }
-export function loadApp() {
+// opts.reg: start in that regulation (e.g. 'M-D': its roster and meta sets)
+export function loadApp(opts = {}) {
   const g = domStub();
+  if (opts.reg) g.localStorage.setItem('vgc-tools-v1-reg', opts.reg);
   const fn = new Function('document', 'localStorage', 'window', 'location', 'navigator', '__calc', '__dex', appSource());
   return fn(g.document, g.localStorage, g.window, g.location, g.navigator, calc.calculate ? calc : calc.default, Dex);
 }

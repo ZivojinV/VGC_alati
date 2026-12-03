@@ -367,6 +367,9 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
 <script type="module">
 const DEFAULT_TEAM = /*TEAM*/;
 const DEFAULT_META = /*META*/;
+const DEFAULT_META_MD = /*METAMD*/;
+// default meta sets per regulation (M-D: by usage, meta-sets-md.txt; others start from M-C's)
+const regMetaDefault = (r) => (r === 'M-D' ? DEFAULT_META_MD : DEFAULT_META);
 const WORKER_SRC = /*WORKERSRC*/;
 /*CALCCORE*/
 
@@ -712,7 +715,7 @@ function renderTeam() {
 function renderMeta() {
   if (!ready) return;
   $('x-msg').textContent = `${meta.filter((i) => i.ok).length} setova.`;
-  $('x-old').style.display = REG.cur === 'M-C' && $('x-input').value.trim() !== DEFAULT_META.trim() ? '' : 'none';
+  $('x-old').style.display = (REG.cur === 'M-C' || REG.cur === 'M-D') && $('x-input').value.trim() !== regMetaDefault(REG.cur).trim() ? '' : 'none';
   const f = ($('x-filter').value || '').trim().toLowerCase();
   const shown = meta.filter((i) => !f || !i.ok || [i.label, i.species.name, i.item, i.ability, i.nature, ...i.moves].some((x) => (x || '').toLowerCase().includes(f)));
   const base = (i) => L.STATS.map((s) => i.species.baseStats[s]).join(' / ');
@@ -739,11 +742,13 @@ function renderInfo() {
 
 // ---------- State & wiring ----------
 function loadTeam() { team = L.parseSets($('t-input').value).map(resolveSet); }
-function regDefault(k) { return k === 'meta' ? DEFAULT_META : DEFAULT_SPEED_EXTRA; }
+function regDefault(k) { return k === 'meta' ? regMetaDefault(REG.cur) : DEFAULT_SPEED_EXTRA; }
 function regApplyInputs() {
   // a regulation without its own lists starts from M-C's (most of the meta carries over)
   const mc = (k, d) => store.get(k + '@M-C', null) ?? store.get(k, d);
-  $('x-input').value = regGet('meta', null) ?? mc('meta', DEFAULT_META);
+  // M-D: its own usage-based sets, also when the saved M-D list is only an unedited copy of M-C's
+  const savedMeta = regGet('meta', null), mcMeta = mc('meta', DEFAULT_META);
+  $('x-input').value = REG.cur === 'M-D' ? (savedMeta == null || savedMeta.trim() === mcMeta.trim() ? DEFAULT_META_MD : savedMeta) : savedMeta ?? mcMeta;
   $('s-extra').value = regGet('speed-extra', null) ?? mc('speed-extra', DEFAULT_SPEED_EXTRA);
   // a regulation without its own list starts from M-C's; M-D adds its 24 new Pokemon (only when M-C has a list: empty = no check)
   const base = mc('custom', ''), NL = String.fromCharCode(10);
