@@ -93,7 +93,21 @@ function optimizeSpread(def, benches, opts = {}) {
   if (!best) {
     if (offNeed + spe > SP_TOTAL) return { error: 'Napad + brzina sami prelaze 66 SP.' };
     const impossible = benches.filter((b) => { const sp = zeroSp(); sp.hp = 32; sp[b.stat] = 32; return !survives(benchHit(b, def, sp)); });
-    return { error: impossible.length ? `Nemoguće preživeti ni sa max bulkom: ${impossible.map((b) => b.label).join('; ')}` : `Zajedno ne staju u 66 SP (brzina ${spe}${offNeed ? `, napad ${offNeed}` : ''} + bulk).` };
+    if (impossible.length) return { error: `Nemoguće preživeti ni sa max bulkom: ${impossible.map((b) => b.label).join('; ')}` };
+    // what each part costs: the cheapest bulk for all survive goals together, and per goal
+    const bulkFor = (list) => {
+      let m = null;
+      for (let hp = 0; hp <= SP_MAX; hp++) {
+        let d = 0, s = 0, ok = true;
+        for (const b of list) { const need = minStatFor(def, b, hp); if (need == null) { ok = false; break; } if (b.stat === 'def') d = Math.max(d, need); else s = Math.max(s, need); }
+        if (ok && (!m || hp + d + s < m.t)) m = { t: hp + d + s, hp, d, s };
+      }
+      return m;
+    };
+    const all = bulkFor(benches);
+    const parts = benches.map((b) => { const x = bulkFor([b]); return `${b.label}: ${x ? x.t : '?'} SP`; });
+    return { error: `Zajedno ne staju u 66 SP: preživljavanje ${all ? `${all.t} (${all.hp} HP / ${all.d} Def / ${all.s} SpD)` : '?'} + napad ${offNeed} (${minOff.atk ? minOff.atk + ' Atk ' : ''}${minOff.spa ? minOff.spa + ' SpA' : ''}${!offNeed ? '–' : ''}) + brzina ${spe} = ${(all ? all.t : 0) + offNeed + spe}.`,
+      hint: `Po uslovu preživljavanja: ${parts.join('; ')}. ${spe ? 'Ako ti brzina ne treba, stavi "Brzina bez cilja: 0 SP" ili cilj brzine. ' : ''}Isključi najskuplji uslov ili smanji cilj napada.` };
   }
   const sp = zeroSp(); sp.hp = best.hp; sp.def = best.def; sp.spd = best.spd; sp.spe = spe; sp.atk = minOff.atk || 0; sp.spa = minOff.spa || 0;
   let left = SP_TOTAL - L.spTotal(sp);
@@ -342,6 +356,16 @@ function openOpt(mi) {
   renderTester(); fillMoves();
   $('tt-opt').scrollIntoView({ block: 'start' });
 }
+// re-render the optimizer panel and keep every choice in it (speed, "Napad u", the add rows); `fresh`: ids that take
+// their new default instead (e.g. my speed stage after a new setup preset)
+function redrawOpt(fresh = []) {
+  const keep = {};
+  for (const e of document.querySelectorAll('#tt-opt [id^="tt-"]')) if (e.tagName === 'SELECT' || e.tagName === 'INPUT') keep[e.id] = e.type === 'checkbox' ? e.checked : e.value;
+  renderTester();
+  const put = (id) => { const e = $(id); if (!e || !(id in keep) || fresh.includes(id)) return; if (e.type === 'checkbox') e.checked = keep[id]; else if (e.tagName !== 'SELECT' || [...e.options].some((x) => x.value === keep[id])) e.value = keep[id]; };
+  put('tt-att'); fillMoves();
+  for (const id of Object.keys(keep)) if (id !== 'tt-att') put(id);
+}
 function fillMoves() { const sel = $('tt-mv'); if (!sel) return; const a = meta.filter((i) => i.ok)[+$('tt-att').value]; sel.innerHTML = a ? damaging(a).map((mv) => `<option>${esc(mv)}</option>`).join('') : ''; }
 function runOpt() {
   const o = TT.opt, m = o.m;
@@ -353,11 +377,11 @@ function runOpt() {
   const spe = speGoals.length ? Math.max(...speNeeds.map((x) => x.n || 0)) : speSel === '0' ? 0 : o.curSpe;
   const offSel = $('tt-off').value;
   const offense = offSel === 'auto' ? undefined : offSel === 'none' ? [] : [offSel];
-  if (speBad.length) { o.res = `<p class="bad small">Ne može da prestigne ni sa 32 SP: ${speBad.map((x) => esc(speLabel(x.s))).join('; ')}</p>`; renderTester(); fillMoves(); return; }
+  if (speBad.length) { o.res = `<p class="bad small">Ne može da prestigne ni sa 32 SP: ${speBad.map((x) => esc(speLabel(x.s))).join('; ')}</p>`; redrawOpt(); return; }
   const goals = o.goals.filter((g) => g.on);
   const mo = minOffense(m, goals);
   const res = mo.error ? mo : optimizeSpread(m, benches, { spe, offense, minOff: mo });
-  if (res.error) { o.res = `<p class="bad small">${esc(res.error)}</p>`; }
+  if (res.error) { o.res = `<p class="bad small">${esc(res.error)}</p>${res.hint ? `<p class="small muted">${esc(res.hint)}</p>` : ""}`; }
   else {
     const st = L.STATS.map((k) => `${k.toUpperCase()} ${L.calcStat(k, m.species.baseStats[k], res.sp[k], m.nature)}`).join(' · ');
     const mark = (ok) => (ok ? '<span class="good">✓</span>' : '<span class="bad">✗</span>');
@@ -368,8 +392,8 @@ function runOpt() {
     o.res = `<div class="small"><b>Spread:</b> <code id="tt-evs">EVs: ${esc(spTxt(res.sp))}</code> <span class="muted">(${L.spTotal(res.sp)}/66, u bulk ${res.bulk})</span><br>${st} · brzina ${finalSpe(m, res.sp)}<ul>${check || '<li class="muted">bez uslova preživljavanja</li>'}${gcheck}${scheck}</ul>${goals.length ? `<div class="muted">Minimum za napad: ${mo.atk ? mo.atk + ' Atk ' : ''}${mo.spa ? mo.spa + ' SpA' : ''}${!mo.atk && !mo.spa ? 'ciljevi ispunjeni i sa 0' : ''}; višak ide u napad (ili izaberi "ništa" da sve ide u bulk).</div>` : ''}
       <div class="row"><button id="tt-copy">Kopiraj EVs red</button><button id="tt-apply">Primeni na tim i sačuvaj</button><span class="muted" id="tt-msg"></span></div></div>`;
   }
-  const att = $('tt-att').value, mv = $('tt-mv').value;
-  renderTester(); $('tt-att').value = att; fillMoves(); $('tt-mv').value = mv;
+  
+  redrawOpt();
 }
 function applyOpt() {
   const o = TT.opt; if (!o || !o.sp) return;
@@ -393,19 +417,19 @@ function wireTester() {
       const t = meta.filter((i) => i.ok)[+$('tt-gtgt').value]; const mv = $('tt-gmv').value; if (!t || !mv) return;
       const su = SETUPS[TT.opt.setup || ''] || {}, stat = offStatOf(mv);
       TT.opt.goals.push(Object.assign(mkGoal(TT.opt.m, t, mv, $('tt-gkind').value, $('tt-gpct').value, $('tt-gsp').value, { aStage: su[stat] || 0 }), { on: true }));
-      renderTester(); fillMoves(); return;
+      redrawOpt(); return;
     }
     if (e.target.id === 'tt-sadd') {
       const t = meta.filter((i) => i.ok)[+$('tt-stgt').value]; if (!t) return;
       const c = (id) => $(id).checked;
       TT.opt.spe.push({ tgt: t, mode: $('tt-smode').value, his: { st: +$('tt-shst').value, tw: c('tt-stw'), scarf: c('tt-ssc'), par: c('tt-spar') }, my: { st: +$('tt-sst').value, tw: c('tt-mtw'), scarf: c('tt-msc'), par: c('tt-mpar') }, on: true });
-      renderTester(); fillMoves(); return;
+      redrawOpt(); return;
     }
     if (e.target.id === 'tt-add') {
       const a = meta.filter((i) => i.ok)[+$('tt-att').value]; const mv = $('tt-mv').value; if (!a || !mv) return;
       const bb = mkBench(a, mv, { intim: $('tt-intim').checked, hh: $('tt-hh').checked, crit: $('tt-crit').checked, aSpMode: $('tt-asp').value, hisStage: +$('tt-hst').value, myStage: +$('tt-mst').value });
       TT.opt.benches.push({ b: bb, on: true, now: benchHit(bb, TT.opt.m, TT.rows[TT.opt.mi].sp) });
-      renderTester(); fillMoves();
+      redrawOpt();
     }
   });
   $('tt-out').addEventListener('change', (e) => {
@@ -427,7 +451,7 @@ function wireTester() {
       for (const s of o.spe) s.my.st = su.spe || 0;
       redraw = true;
     }
-    if (redraw) { const att = $('tt-att').value; renderTester(); $('tt-att').value = att; fillMoves(); }
+    if (redraw) redrawOpt(e.target.id === 'tt-setup' ? ['tt-sst'] : []);
   });
   $('tt-go').addEventListener('click', renderTester);
 }
