@@ -35,7 +35,9 @@ function __load(text, nick) {
 }
 return { S, L, R, makeDmg, store, solverCfg, buildSolverState, regForWorker, actualJoint, matchJoint, evText, load: __load, get team() { return team; }, get meta() { return meta; },
   // Pozicija editor: build a position from sets (tests)
-  PZ, pzEntry, pzBuild, pzEmptyField };`;
+  PZ, pzEntry, pzBuild, pzEmptyField,
+  // optimizer / tester (tests)
+  get T() { return window.VGCT; }, calcWith, resolveSet, getCustom: () => CUSTOM };`;
 }
 // minimal DOM: every element accepts anything and returns empty values
 function domStub() {

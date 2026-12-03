@@ -14,13 +14,44 @@ function benchCond(att, o = {}) {
     reflect: false, ls: false, veil: false, fg: false, single: false, assume: 'worst',
   };
 }
-// one benchmark = attacker set + move (+ conditions); attacker uses max attack (32 Atk / 32 SpA)
+// ---------- Stages (setup boosts) ----------
+// My stages for attack / speed goals from one setup move; Showdown stage math (+1 = ×1.5, +2 = ×2, −1 = ×2/3) is done by
+// the calc for damage and by L.finalSpeed for speed.
+const SETUPS = {
+  '': { label: 'bez setupa' },
+  dd: { label: 'Dragon Dance (+1 Atk, +1 Spe)', atk: 1, spe: 1 },
+  sd: { label: 'Swords Dance (+2 Atk)', atk: 2 },
+  np: { label: 'Nasty Plot (+2 SpA)', spa: 2 },
+  cm: { label: 'Calm Mind (+1 SpA, +1 SpD)', spa: 1, spd: 1 },
+  qd: { label: 'Quiver Dance (+1 SpA, +1 SpD, +1 Spe)', spa: 1, spd: 1, spe: 1 },
+  bu: { label: 'Bulk Up (+1 Atk, +1 Def)', atk: 1, def: 1 },
+  coil: { label: 'Coil (+1 Atk, +1 Def)', atk: 1, def: 1 },
+  ss: { label: 'Shell Smash (+2 Atk, +2 SpA, +2 Spe, −1 Def, −1 SpD)', atk: 2, spa: 2, spe: 2, def: -1, spd: -1 },
+};
+const STAT_NAME = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+const stg = (n) => (n > 0 ? '+' + n : String(n));
+const stageTxt = (n, stat) => (n ? `${stg(n)} ${STAT_NAME[stat]} ` : '');
+const stageSel = (attrs, v) => `<select ${attrs}>${[6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6].map((n) => `<option value="${n}"${n === (v || 0) ? ' selected' : ''}>${n ? stg(n) : '±0'}</option>`).join('')}</select>`;
+// species the calc does not know yet: stats typed in by hand (Meta setovi → Pokemoni u regulaciji)
+const manualTag = (i) => (i && i.species && i.species.custom ? ' (ručni podaci)' : '');
+
+// one benchmark = attacker set + move (+ conditions); attacker uses max attack (32 Atk / 32 SpA) or its tournament spread
+// o: intim, hh, crit, weather, terrain, aSp, aSpMode ('max' | 'turn'), hisStage (his Atk/SpA stage), myStage (my Def/SpD stage)
 function mkBench(att, move, o = {}) {
-  const cond = benchCond(att, o);
-  return { att, move, o, cond, aSp: o.aSp || L.assumeSp(att.set, 'worst-off'), aBoosts: attackerBoosts(att, cond, 'op'), stat: defStatOf(move),
-    label: `${att.label} ${move}${o.intim ? ' (-1 Intimidate)' : ''}${o.hh ? ' + Helping Hand' : ''}${o.crit ? ' (crit)' : ''}${(o.terrain != null ? o.terrain : AB_TERRAIN[att.ability]) ? ' u ' + (o.terrain != null ? o.terrain : AB_TERRAIN[att.ability]) + ' Terrainu' : ''}` };
+  const cond = benchCond(att, o), stat = defStatOf(move), off = offStatOf(move);
+  if (o.hisStage) { cond.stages.op.atk = o.hisStage; cond.stages.op.spa = o.hisStage; }
+  const aSp = o.aSp || (o.aSpMode === 'turn' ? L.assumeSp(att.set, 'popular', att.cats) : L.assumeSp(att.set, 'worst-off'));
+  return { att, move, o, cond, aSp, aBoosts: attackerBoosts(att, cond, 'op'), stat, dBoosts: o.myStage ? { [stat]: o.myStage } : {},
+    label: `${att.label}${manualTag(att)} ${o.hisStage ? stageTxt(o.hisStage, off) : ''}${move}${o.aSpMode === 'turn' ? ' (turnirski spread)' : ''}${o.intim ? ' (-1 Intimidate)' : ''}${o.hh ? ' + Helping Hand' : ''}${o.crit ? ' (crit)' : ''}${(o.terrain != null ? o.terrain : AB_TERRAIN[att.ability]) ? ' u ' + (o.terrain != null ? o.terrain : AB_TERRAIN[att.ability]) + ' Terrainu' : ''}${o.myStage ? `, moj ${stg(o.myStage)} ${STAT_NAME[stat]}` : ''}` };
 }
-function benchHit(b, def, dSp) { return calcWith({ atkInfo: b.att, aSp: b.aSp, aBoosts: b.aBoosts, defInfo: def, dSp, dBoosts: {}, moveName: b.move, cond: b.cond }); }
+function benchHit(b, def, dSp) { return calcWith({ atkInfo: b.att, aSp: b.aSp, aBoosts: b.aBoosts, defInfo: def, dSp, dBoosts: b.dBoosts || {}, moveName: b.move, cond: b.cond }); }
+// result line, e.g. "Earth Power od Heatran-Mega (max SpA, Modest): 78–92% → preživi"
+function benchLine(b, r) {
+  const off = offStatOf(b.move), extra = [b.o.intim && '-1 Intimidate', b.o.hh && 'Helping Hand', b.o.crit && 'crit'].filter(Boolean);
+  const who = `${b.o.hisStage ? stageTxt(b.o.hisStage, off) : ''}${b.move} od ${b.att.label}${manualTag(b.att)} (${b.o.aSpMode === 'turn' ? 'turnirski spread ' + spTxt(b.aSp) : 'max ' + STAT_NAME[off]}, ${b.att.nature}${extra.length ? ', ' + extra.join(', ') : ''})${b.o.myStage ? ` u moj ${stg(b.o.myStage)} ${STAT_NAME[b.stat]}` : ''}`;
+  if (!r || r.error) return `${who}: calc greška`;
+  return `${who}: ${r.minPct.toFixed(1)}–${r.maxPct.toFixed(1)}% → ${survives(r) ? 'preživi' : 'ne preživi'}`;
+}
 const survives = (r) => r && !r.error && r.max < r.hp;
 // smallest value of `stat` (with this much HP) that survives b; null if even 32 is not enough
 function minStatFor(def, b, hp, cap = SP_MAX) {
@@ -77,12 +108,41 @@ function optimizeSpread(def, benches, opts = {}) {
 // ---------- Offensive goals: OHKO / 2HKO / at least X% ----------
 const GOAL_KINDS = { ohko: 'sigurni OHKO', '2hko': 'sigurni 2HKO', pct: 'najmanje %' };
 const offStatOf = (move) => (Dex.moves.get(move).category === 'Physical' ? 'atk' : 'spa');
-function mkGoal(me, tgt, move, kind, pct, tSpMode) {
+// o.aStage: my Atk/SpA stage (setup +, Intimidate / Snarl on me −); o.dStage: his Def/SpD stage
+function mkGoal(me, tgt, move, kind, pct, tSpMode, o = {}) {
   const tSp = tSpMode === 'max' ? L.assumeSp(tgt.set, Dex.moves.get(move).category === 'Physical' ? 'worst-def-phys' : 'worst-def-spec') : (tgt.set.sp && L.spTotal(tgt.set.sp) > 0 ? tgt.set.sp : L.assumeSp(tgt.set, 'popular', tgt.cats));
-  const k = kind === 'pct' ? `najmanje ${pct}%` : GOAL_KINDS[kind];
-  return { tgt, move, kind, pct: +pct || 0, tSp, stat: offStatOf(move), cond: benchCond(me), label: `${move} → ${tgt.label}${tgt.item ? ' @ ' + tgt.item : ''}: ${k}${tSpMode === 'max' ? ' (max bulk)' : ' (turnirski spread)'}` };
+  const g = { tgt, move, kind, pct: +pct || 0, tSp, tSpMode, stat: offStatOf(move), dStat: defStatOf(move), aStage: +o.aStage || 0, dStage: +o.dStage || 0, cond: benchCond(me) };
+  Object.defineProperty(g, 'label', { enumerable: true, get: () => goalLabel(g) });
+  return g;
 }
-function goalHit(me, g, aSp, defInfo) { return calcWith({ atkInfo: me, aSp, aBoosts: {}, defInfo: defInfo || g.tgt, dSp: g.tSp, dBoosts: {}, moveName: g.move, cond: g.cond }); }
+function goalLabel(g) {
+  const k = g.kind === 'pct' ? `najmanje ${g.pct}%` : GOAL_KINDS[g.kind];
+  return `${stageTxt(g.aStage, g.stat)}${g.move} → ${g.tgt.label}${manualTag(g.tgt)}${g.tgt.item ? ' @ ' + g.tgt.item : ''}${g.dStage ? ` (njegov ${stg(g.dStage)} ${STAT_NAME[g.dStat]})` : ''}: ${k}${g.tSpMode === 'max' ? ' (max bulk)' : ' (turnirski spread)'}`;
+}
+function goalHit(me, g, aSp, defInfo) { return calcWith({ atkInfo: me, aSp, aBoosts: g.aStage ? { [g.stat]: g.aStage } : {}, defInfo: defInfo || g.tgt, dSp: g.tSp, dBoosts: g.dStage ? { [g.dStat]: g.dStage } : {}, moveName: g.move, cond: g.cond }); }
+// result line, e.g. "+1 Atk Flare Blitz → 32 HP / 4 Def Incineroar: 100.0–118.0% → OHKO ✓"
+function goalLine(me, g, aSp) {
+  const c = goalCheck(me, g, aSp), sp = g.tSp || {};
+  const want = g.kind === 'pct' ? `≥${g.pct}%` : g.kind === 'ohko' ? 'OHKO' : '2HKO';
+  return { ok: c.ok, text: `${stageTxt(g.aStage, g.stat)}${g.move} → ${sp.hp || 0} HP / ${sp[g.dStat] || 0} ${STAT_NAME[g.dStat]} ${g.tgt.label}${manualTag(g.tgt)}${g.dStage ? ` (${stg(g.dStage)} ${STAT_NAME[g.dStat]})` : ''}: ${c.text} → ${want}` };
+}
+
+// ---------- Speed goals: outspeed X (both sides: stage, Tailwind, Scarf, paralysis) ----------
+// s: { tgt, mode: 'max' | 'turn', his: { st, tw, scarf, par }, my: { st, tw, scarf, par } }
+function hisSpeed(s) {
+  const t = s.tgt, spe = s.mode === 'turn' ? (L.assumeSp(t.set, 'popular', t.cats).spe || 0) : SP_MAX;
+  return L.finalSpeed(L.calcStat('spe', t.species.baseStats.spe, spe, t.nature), t.ability, s.his.scarf ? 'Choice Scarf' : t.item, { stage: s.his.st, tailwind: s.his.tw, paralyzed: s.his.par });
+}
+function mySpeed(me, s, spe) { return L.finalSpeed(L.calcStat('spe', me.species.baseStats.spe, spe, me.nature), me.ability, s.my.scarf ? 'Choice Scarf' : me.item, { stage: s.my.st, tailwind: s.my.tw, paralyzed: s.my.par }); }
+// smallest Spe SP that is strictly faster; null if even 32 is not
+function speNeed(me, s) { const h = hisSpeed(s); for (let x = 0; x <= SP_MAX; x++) if (mySpeed(me, s, x) > h) return x; return null; }
+const speMods = (x, me) => [x.st ? stg(x.st) + ' Spe' : '', x.tw ? 'Tailwind' : '', x.scarf && !(me && me.item === 'Choice Scarf') ? 'Scarf' : '', x.par ? 'para' : ''].filter(Boolean).join(', ');
+function speLabel(s) { const h = speMods(s.his, s.tgt); return `prestigni ${s.tgt.label}${manualTag(s.tgt)} (${s.mode === 'turn' ? 'turnirski spread' : 'max brzina'}${h ? ', ' + h : ''})${speMods(s.my) ? ` sa ${speMods(s.my)}` : ''}`; }
+// result line, e.g. "+1 Spe: 251 > 230 (max Scarf Garchomp)"
+function speLine(me, s, spe) {
+  const a = mySpeed(me, s, spe), b = hisSpeed(s), h = speMods(s.his, s.tgt);
+  return { ok: a > b, text: `${speMods(s.my) || 'Spe'}: ${a} ${a > b ? '>' : a === b ? '= (speed tie)' : '<'} ${b} (${s.mode === 'turn' ? 'turnirski spread' : 'max'}${h ? ' ' + h : ''} ${s.tgt.label})` };
+}
 // returns { ok, text } for a given attacking spread
 function goalCheck(me, g, aSp) {
   const r = goalHit(me, g, aSp);
@@ -246,19 +306,30 @@ function renderTester() {
 }
 function optPanel() {
   const o = TT.opt, m = o.m, pool = meta.filter((i) => i.ok);
-  const speOpts = pool.map((x) => ({ x, s: oppMaxSpe(x) })).sort((a, b) => b.s - a.s);
-  return `<div class="panel" id="tt-opt"><h2>Optimizuj spread: ${esc(m.label)} <span class="small muted">(${esc(m.nature)}, ${esc(m.item || 'bez itema')})</span></h2>
-    <p class="small muted" style="margin:0 0 6px">Izaberi šta mora da preživi (njihov max napad), šta mora da uradi (OHKO, 2HKO, najmanje X%) i koga mora da prestigne. Napad i bulk dobijaju tačno koliko treba, ostatak ide u napad pa u HP. Mega Pokemon se računa u Mega formi.</p>
-    <div class="small"><b>Mora da preživi:</b></div>
+  const su = SETUPS[o.setup || ''] || {}, opts = pool.map((x, i) => `<option value="${i}">${esc(x.label)}${esc(manualTag(x))}${x.item ? ' @ ' + esc(x.item) : ''}</option>`).join('');
+  const cb = (id, txt) => `<label><input type="checkbox" id="${id}">${txt}</label>`;
+  return `<div class="panel" id="tt-opt"><h2>Optimizuj spread: ${esc(m.label)}${esc(manualTag(m))} <span class="small muted">(${esc(m.nature)}, ${esc(m.item || 'bez itema')}, ${esc(m.ability || '')})</span></h2>
+    <p class="small muted" style="margin:0 0 6px">Izaberi šta mora da preživi, šta mora da uradi (OHKO, 2HKO, najmanje X%) i koga mora da prestigne. Napad i bulk dobijaju tačno koliko treba, ostatak ide u napad pa u HP. Mega Pokemon se računa u Mega formi. Stage-ovi idu od −6 do +6 za obe strane: setup (+), Intimidate / Snarl / Icy Wind i sl. (−); ability (npr. Tough Claws) calc već računa.</p>
+    <div class="row small"><b>Setup:</b><select id="tt-setup">${Object.entries(SETUPS).map(([k, v]) => `<option value="${k}"${k === (o.setup || '') ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+      <span class="muted">popunjava tvoje stage-ove u svim ciljevima napada i brzine (svaki cilj može posebno da se promeni)</span></div>
+    <div class="small" style="margin-top:8px"><b>Mora da preživi:</b></div>
     <div id="tt-bl">${o.benches.map((b, i) => `<div class="row small"><label><input type="checkbox" data-bi="${i}" ${b.on ? 'checked' : ''}> ${esc(b.b.label)}</label><span class="muted">${b.now ? `sada ${b.now.minPct.toFixed(0)}–${b.now.maxPct.toFixed(0)}%` : ''}</span></div>`).join('') || '<div class="small muted">Ništa izabrano.</div>'}</div>
-    <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-att">${pool.map((x, i) => `<option value="${i}">${esc(x.label)}</option>`).join('')}</select><select id="tt-mv"></select>
-      <label><input type="checkbox" id="tt-intim">posle Intimidate</label><label><input type="checkbox" id="tt-hh">Helping Hand</label><label><input type="checkbox" id="tt-crit">crit</label><button id="tt-add">Dodaj</button></div>
+    <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-att">${opts}</select><select id="tt-mv"></select>
+      <select id="tt-asp"><option value="max">njegov max Atk/SpA</option><option value="turn">njegov turnirski spread</option></select>
+      njegov stage ${stageSel('id="tt-hst"', 0)} tvoj Def/SpD ${stageSel('id="tt-mst"', 0)}
+      ${cb('tt-intim', 'posle Intimidate')}${cb('tt-hh', 'Helping Hand')}${cb('tt-crit', 'crit')}<button id="tt-add">Dodaj</button></div>
     <div class="small" style="margin-top:8px"><b>Mora da uradi (napad):</b></div>
-    <div>${o.goals.map((g, i) => { const c = goalCheck(m, g, o.curSp); return `<div class="row small"><label><input type="checkbox" data-gi="${i}" ${g.on ? 'checked' : ''}> ${esc(g.label)}</label><span class="muted">sada ${esc(c.text)} ${c.ok ? '✓' : '✗'}</span></div>`; }).join('') || '<div class="small muted">Ništa izabrano (npr. Knock Off uvek OHKO-uje Sitrus Farigirafa).</div>'}</div>
-    <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-gmv">${damaging(m).map((mv) => `<option>${esc(mv)}</option>`).join('')}</select> → <select id="tt-gtgt">${pool.map((x, i) => `<option value="${i}">${esc(x.label)}${x.item ? ' @ ' + esc(x.item) : ''}</option>`).join('')}</select>
+    <div>${o.goals.map((g, i) => { const c = goalCheck(m, g, o.curSp); return `<div class="row small"><label><input type="checkbox" data-gi="${i}" ${g.on ? 'checked' : ''}> ${esc(g.label)}</label>tvoj ${STAT_NAME[g.stat]} ${stageSel(`data-gst="${i}"`, g.aStage)} njegov ${STAT_NAME[g.dStat]} ${stageSel(`data-gdst="${i}"`, g.dStage)}<span class="muted">sada ${esc(c.text)} ${c.ok ? '✓' : '✗'}</span></div>`; }).join('') || '<div class="small muted">Ništa izabrano (npr. Knock Off uvek OHKO-uje Sitrus Farigirafa).</div>'}</div>
+    <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-gmv">${damaging(m).map((mv) => `<option>${esc(mv)}</option>`).join('')}</select> → <select id="tt-gtgt">${opts}</select>
       <select id="tt-gkind"><option value="ohko">sigurni OHKO</option><option value="2hko">sigurni 2HKO</option><option value="pct">najmanje %</option></select><input type="number" id="tt-gpct" value="50" min="1" max="100" style="width:60px">
-      <select id="tt-gsp"><option value="turn">njihov turnirski spread</option><option value="max">njihov max bulk</option></select><button id="tt-gadd">Dodaj</button></div>
-    <div class="row small" style="margin-top:6px"><b>Brzina:</b><select id="tt-spe"><option value="">bez cilja (zadrži trenutnu: ${o.curSpe} SP)</option><option value="0">0 SP</option>${speOpts.map((y) => `<option value="${y.s}">prestigni ${esc(y.x.label)} (max ${y.s})</option>`).join('')}</select>
+      <select id="tt-gsp"><option value="turn">njihov turnirski spread</option><option value="max">njihov max bulk</option></select><button id="tt-gadd">Dodaj</button>
+      <span class="muted">(tvoj stage iz setupa: Atk ${stg(su.atk || 0)}, SpA ${stg(su.spa || 0)})</span></div>
+    <div class="small" style="margin-top:8px"><b>Mora da prestigne:</b></div>
+    <div>${(o.spe || []).map((s, i) => { const n = speNeed(m, s); return `<div class="row small"><label><input type="checkbox" data-si="${i}" ${s.on ? 'checked' : ''}> ${esc(speLabel(s))}</label>tvoj Spe ${stageSel(`data-sst="${i}"`, s.my.st)} njegov Spe ${stageSel(`data-shst="${i}"`, s.his.st)}<span class="muted">treba ${n == null ? 'nedostižno ni sa 32' : n + ' SP'} (${esc(speLine(m, s, o.curSpe).text)})</span></div>`; }).join('') || '<div class="small muted">Bez cilja brzine.</div>'}</div>
+    <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-stgt">${opts}</select><select id="tt-smode"><option value="max">njegova max brzina (32 SP)</option><option value="turn">njegov turnirski spread</option></select>
+      njegov stage ${stageSel('id="tt-shst"', 0)}${cb('tt-stw', 'njegov Tailwind')}${cb('tt-ssc', 'njegov Scarf')}${cb('tt-spar', 'on paralisan')}
+      · tvoj stage ${stageSel('id="tt-sst"', su.spe || 0)}${cb('tt-mtw', 'tvoj Tailwind')}${cb('tt-msc', 'tvoj Scarf')}${cb('tt-mpar', 'ti paralisan')}<button id="tt-sadd">Dodaj</button></div>
+    <div class="row small" style="margin-top:6px"><b>Brzina bez cilja:</b><select id="tt-spe"><option value="">zadrži trenutnu: ${o.curSpe} SP</option><option value="0">0 SP</option></select>
       <b>Napad u:</b><select id="tt-off"><option value="auto">automatski</option><option value="atk">Atk</option><option value="spa">SpA</option><option value="none">ništa (sve u bulk)</option></select>
       <button class="primary" id="tt-run">Izračunaj</button><button id="tt-close">Zatvori</button></div>
     <div id="tt-res" style="margin-top:8px">${o.res || ''}</div></div>`;
@@ -267,7 +338,7 @@ function openOpt(mi) {
   const r = TT.rows[mi], m = r.m;
   // suggestions: hits it does not survive now but could with full bulk
   const sugg = r.dies.map((x) => x.h.b).filter((b) => { const sp = zeroSp(); sp.hp = 32; sp[b.stat] = 32; return survives(benchHit(b, m, sp)); }).slice(0, 4);
-  TT.opt = { mi, m, curSp: r.sp, goals: [], curSpe: r.sp.spe || 0, benches: sugg.map((b, i) => ({ b, on: i < 2, now: benchHit(b, m, r.sp) })), res: '' };
+  TT.opt = { mi, m, curSp: r.sp, goals: [], spe: [], setup: '', curSpe: r.sp.spe || 0, benches: sugg.map((b, i) => ({ b, on: i < 2, now: benchHit(b, m, r.sp) })), res: '' };
   renderTester(); fillMoves();
   $('tt-opt').scrollIntoView({ block: 'start' });
 }
@@ -276,20 +347,25 @@ function runOpt() {
   const o = TT.opt, m = o.m;
   const benches = o.benches.filter((b) => b.on).map((b) => b.b);
   const speSel = $('tt-spe').value;
-  const spe = speSel === '' ? o.curSpe : speSel === '0' ? 0 : speFor(m, +speSel);
+  const speGoals = (o.spe || []).filter((s) => s.on);
+  const speNeeds = speGoals.map((s) => ({ s, n: speNeed(m, s) }));
+  const speBad = speNeeds.filter((x) => x.n == null);
+  const spe = speGoals.length ? Math.max(...speNeeds.map((x) => x.n || 0)) : speSel === '0' ? 0 : o.curSpe;
   const offSel = $('tt-off').value;
   const offense = offSel === 'auto' ? undefined : offSel === 'none' ? [] : [offSel];
-  if (spe == null) { o.res = '<p class="bad small">Tu brzinu ne može da dostigne ni sa 32 SP.</p>'; renderTester(); fillMoves(); return; }
+  if (speBad.length) { o.res = `<p class="bad small">Ne može da prestigne ni sa 32 SP: ${speBad.map((x) => esc(speLabel(x.s))).join('; ')}</p>`; renderTester(); fillMoves(); return; }
   const goals = o.goals.filter((g) => g.on);
   const mo = minOffense(m, goals);
   const res = mo.error ? mo : optimizeSpread(m, benches, { spe, offense, minOff: mo });
   if (res.error) { o.res = `<p class="bad small">${esc(res.error)}</p>`; }
   else {
     const st = L.STATS.map((k) => `${k.toUpperCase()} ${L.calcStat(k, m.species.baseStats[k], res.sp[k], m.nature)}`).join(' · ');
-    const check = benches.map((b) => { const r = benchHit(b, m, res.sp); return `<li>${esc(b.label)}: ${r.minPct.toFixed(1)}–${r.maxPct.toFixed(1)}% ${survives(r) ? '<span class="good">preživi</span>' : '<span class="bad">ne</span>'}</li>`; }).join('');
-    const gcheck = goals.map((g) => { const c = goalCheck(m, g, res.sp); return `<li>${esc(g.label)}: ${esc(c.text)} ${c.ok ? '<span class="good">✓</span>' : '<span class="bad">✗</span>'}</li>`; }).join('');
+    const mark = (ok) => (ok ? '<span class="good">✓</span>' : '<span class="bad">✗</span>');
+    const check = benches.map((b) => { const r = benchHit(b, m, res.sp); return `<li>${esc(benchLine(b, r))} ${mark(survives(r))}</li>`; }).join('');
+    const gcheck = goals.map((g) => { const c = goalLine(m, g, res.sp); return `<li>${esc(c.text)} ${mark(c.ok)}</li>`; }).join('');
+    const scheck = speGoals.map((s) => { const c = speLine(m, s, res.sp.spe); return `<li>${esc(c.text)} ${mark(c.ok)}</li>`; }).join('');
     o.sp = res.sp;
-    o.res = `<div class="small"><b>Spread:</b> <code id="tt-evs">EVs: ${esc(spTxt(res.sp))}</code> <span class="muted">(${L.spTotal(res.sp)}/66, u bulk ${res.bulk})</span><br>${st} · brzina ${finalSpe(m, res.sp)}<ul>${check || '<li class="muted">bez uslova preživljavanja</li>'}${gcheck}</ul>${goals.length ? `<div class="muted">Minimum za napad: ${mo.atk ? mo.atk + ' Atk ' : ''}${mo.spa ? mo.spa + ' SpA' : ''}${!mo.atk && !mo.spa ? 'ciljevi ispunjeni i sa 0' : ''}; višak ide u napad (ili izaberi "ništa" da sve ide u bulk).</div>` : ''}
+    o.res = `<div class="small"><b>Spread:</b> <code id="tt-evs">EVs: ${esc(spTxt(res.sp))}</code> <span class="muted">(${L.spTotal(res.sp)}/66, u bulk ${res.bulk})</span><br>${st} · brzina ${finalSpe(m, res.sp)}<ul>${check || '<li class="muted">bez uslova preživljavanja</li>'}${gcheck}${scheck}</ul>${goals.length ? `<div class="muted">Minimum za napad: ${mo.atk ? mo.atk + ' Atk ' : ''}${mo.spa ? mo.spa + ' SpA' : ''}${!mo.atk && !mo.spa ? 'ciljevi ispunjeni i sa 0' : ''}; višak ide u napad (ili izaberi "ništa" da sve ide u bulk).</div>` : ''}
       <div class="row"><button id="tt-copy">Kopiraj EVs red</button><button id="tt-apply">Primeni na tim i sačuvaj</button><span class="muted" id="tt-msg"></span></div></div>`;
   }
   const att = $('tt-att').value, mv = $('tt-mv').value;
@@ -315,22 +391,45 @@ function wireTester() {
     if (e.target.id === 'tt-apply') { applyOpt(); return; }
     if (e.target.id === 'tt-gadd') {
       const t = meta.filter((i) => i.ok)[+$('tt-gtgt').value]; const mv = $('tt-gmv').value; if (!t || !mv) return;
-      TT.opt.goals.push({ ...mkGoal(TT.opt.m, t, mv, $('tt-gkind').value, $('tt-gpct').value, $('tt-gsp').value), on: true });
+      const su = SETUPS[TT.opt.setup || ''] || {}, stat = offStatOf(mv);
+      TT.opt.goals.push(Object.assign(mkGoal(TT.opt.m, t, mv, $('tt-gkind').value, $('tt-gpct').value, $('tt-gsp').value, { aStage: su[stat] || 0 }), { on: true }));
+      renderTester(); fillMoves(); return;
+    }
+    if (e.target.id === 'tt-sadd') {
+      const t = meta.filter((i) => i.ok)[+$('tt-stgt').value]; if (!t) return;
+      const c = (id) => $(id).checked;
+      TT.opt.spe.push({ tgt: t, mode: $('tt-smode').value, his: { st: +$('tt-shst').value, tw: c('tt-stw'), scarf: c('tt-ssc'), par: c('tt-spar') }, my: { st: +$('tt-sst').value, tw: c('tt-mtw'), scarf: c('tt-msc'), par: c('tt-mpar') }, on: true });
       renderTester(); fillMoves(); return;
     }
     if (e.target.id === 'tt-add') {
       const a = meta.filter((i) => i.ok)[+$('tt-att').value]; const mv = $('tt-mv').value; if (!a || !mv) return;
-      const bb = mkBench(a, mv, { intim: $('tt-intim').checked, hh: $('tt-hh').checked, crit: $('tt-crit').checked });
+      const bb = mkBench(a, mv, { intim: $('tt-intim').checked, hh: $('tt-hh').checked, crit: $('tt-crit').checked, aSpMode: $('tt-asp').value, hisStage: +$('tt-hst').value, myStage: +$('tt-mst').value });
       TT.opt.benches.push({ b: bb, on: true, now: benchHit(bb, TT.opt.m, TT.rows[TT.opt.mi].sp) });
       renderTester(); fillMoves();
     }
   });
   $('tt-out').addEventListener('change', (e) => {
     if (e.target.id === 'tt-att') fillMoves();
-    const bi = e.target.dataset && e.target.dataset.bi; if (bi != null) TT.opt.benches[+bi].on = e.target.checked;
-    const gi = e.target.dataset && e.target.dataset.gi; if (gi != null) TT.opt.goals[+gi].on = e.target.checked;
+    const o = TT.opt, d = (e.target.dataset) || {}, v = +e.target.value;
+    if (d.bi != null) o.benches[+d.bi].on = e.target.checked;
+    if (d.gi != null) o.goals[+d.gi].on = e.target.checked;
+    if (d.si != null) o.spe[+d.si].on = e.target.checked;
+    // per-goal stage overrides
+    let redraw = false;
+    if (d.gst != null) { o.goals[+d.gst].aStage = v; redraw = true; }
+    if (d.gdst != null) { o.goals[+d.gdst].dStage = v; redraw = true; }
+    if (d.sst != null) { o.spe[+d.sst].my.st = v; redraw = true; }
+    if (d.shst != null) { o.spe[+d.shst].his.st = v; redraw = true; }
+    // setup preset: fills my stages in every attack and speed goal
+    if (e.target.id === 'tt-setup') {
+      o.setup = e.target.value; const su = SETUPS[o.setup] || {};
+      for (const g of o.goals) g.aStage = su[g.stat] || 0;
+      for (const s of o.spe) s.my.st = su.spe || 0;
+      redraw = true;
+    }
+    if (redraw) { const att = $('tt-att').value; renderTester(); $('tt-att').value = att; fillMoves(); }
   });
   $('tt-go').addEventListener('click', renderTester);
 }
 // test hook
-window.VGCT = { get lastReplay() { return lastReplay; }, inferSpreads: (r) => inferSpreads(r), TB, mkGoal, goalCheck, minOffense, optimizeSpread, mkBench, benchHit, survives, damaging: (i) => damaging(i), get team() { return team; }, get meta() { return meta; }, L };
+window.VGCT = { get lastReplay() { return lastReplay; }, inferSpreads: (r) => inferSpreads(r), TB, mkGoal, goalCheck, goalLine, benchLine, speNeed, speLine, hisSpeed, mySpeed, SETUPS, minOffense, optimizeSpread, mkBench, benchHit, survives, damaging: (i) => damaging(i), get team() { return team; }, get meta() { return meta; }, L };

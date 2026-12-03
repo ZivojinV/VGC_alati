@@ -495,7 +495,7 @@ function resolveSet(set, opts = {}) {
   info.item = set.item || '';
   info.nature = set.nature || 'Hardy';
   if (!set.nature) info.warnings.push('Nature nije naveden (računa se neutralno)');
-  if (sp.custom) info.warnings.push(`Statovi iz spiska regulacije ${REG.cur} (calc ovu vrstu još ne zna)`);
+  if (sp.custom) info.warnings.push(`Ručni podaci: statovi iz spiska regulacije ${REG.cur} (calc ovu vrstu još ne zna)`);
   if (!inRoster(sp)) info.warnings.push(`Nije na spisku Pokemona za regulaciju ${REG.cur}`);
   if (info.ability && !GEN.abilities.get(L.toID(info.ability)) && !['Dragonize', 'Mega Sol'].includes(info.ability)) info.warnings.push(`Ability ${info.ability} nije modelovana u calc-u`);
   if (['Dragonize', 'Mega Sol'].includes(info.ability)) info.warnings.push(`${info.ability} je približno modelovana`);
