@@ -63,3 +63,16 @@ assert.deepEqual([c1.min, c1.max], [c2.min, c2.max]);
 const res = T.optimizeSpread(zard, [b0], { spe: T.speNeed(zard, { tgt: chomp, mode: 'max', his: { st: 0 }, my: { st: 1 } }), minOff: T.minOffense(zard, [g1].map((g) => ({ ...g, kind: '2hko' }))) });
 assert.ok(!res.error && T.survives(T.benchHit(b0, zard, res.sp)), JSON.stringify(res));
 console.log('opt-stages ok', JSON.stringify(res.sp));
+
+// 4) field per goal: Rillaboom (Grassy Surge) Wood Hammer → Farigiraf; 'auto' = Grassy from the ability, '' = no terrain
+const rilla = set('Rillaboom @ Miracle Seed\nAbility: Grassy Surge\nAdamant Nature\n- Fake Out\n- Grassy Glide\n- Wood Hammer\n- High Horsepower');
+const far = A.meta.find((i) => i.label === 'Farigiraf');
+const gT = T.mkGoal(rilla, far, 'Wood Hammer', '2hko', 0, 'turn'), gN = T.mkGoal(rilla, far, 'Wood Hammer', '2hko', 0, 'turn', { terrain: '' });
+const a32 = sp({ atk: 32 }), lT = T.goalLine(rilla, gT, a32).text, lN = T.goalLine(rilla, gN, a32).text;
+assert.ok(lT.includes('u Grassy Terrainu: 88.2–104.7%'), lT);
+assert.ok(lN.includes('Farigiraf: 67.9–80.7%') && !lN.includes('Grassy'), lN);
+// 2HKO in Grassy: Farigiraf (HP 120+75+17 = 212) heals floor(212/16) = 13 between the hits, plus Sitrus
+assert.ok(lT.includes('Grassy lečenje'), lT);
+const gP = T.mkGoal(rilla, far, 'Wood Hammer', 'ohko', 0, 'turn', { terrain: 'Psychic' });
+assert.ok(T.goalLine(rilla, gP, a32).text.includes('u Psychic Terrainu: 67.9–80.7%'));
+console.log('field per goal ok');

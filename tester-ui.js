@@ -48,7 +48,7 @@ function benchHit(b, def, dSp) { return calcWith({ atkInfo: b.att, aSp: b.aSp, a
 // result line, e.g. "Earth Power od Heatran-Mega (max SpA, Modest): 78–92% → preživi"
 function benchLine(b, r) {
   const off = offStatOf(b.move), extra = [b.o.intim && '-1 Intimidate', b.o.hh && 'Helping Hand', b.o.crit && 'crit'].filter(Boolean);
-  const who = `${b.o.hisStage ? stageTxt(b.o.hisStage, off) : ''}${b.move} od ${b.att.label}${manualTag(b.att)} (${b.o.aSpMode === 'turn' ? 'turnirski spread ' + spTxt(b.aSp) : 'max ' + STAT_NAME[off]}, ${b.att.nature}${extra.length ? ', ' + extra.join(', ') : ''})${b.o.myStage ? ` u moj ${stg(b.o.myStage)} ${STAT_NAME[b.stat]}` : ''}`;
+  const who = `${b.o.hisStage ? stageTxt(b.o.hisStage, off) : ''}${b.move} od ${b.att.label}${manualTag(b.att)} (${b.o.aSpMode === 'turn' ? 'turnirski spread ' + spTxt(b.aSp) : 'max ' + STAT_NAME[off]}, ${b.att.nature}${extra.length ? ', ' + extra.join(', ') : ''})${b.o.myStage ? ` u moj ${stg(b.o.myStage)} ${STAT_NAME[b.stat]}` : ''}${fieldTxt(b.cond)}`;
   if (!r || r.error) return `${who}: calc greška`;
   return `${who}: ${r.minPct.toFixed(1)}–${r.maxPct.toFixed(1)}% → ${survives(r) ? 'preživi' : 'ne preživi'}`;
 }
@@ -125,7 +125,7 @@ const offStatOf = (move) => (Dex.moves.get(move).category === 'Physical' ? 'atk'
 // o.aStage: my Atk/SpA stage (setup +, Intimidate / Snarl on me −); o.dStage: his Def/SpD stage
 function mkGoal(me, tgt, move, kind, pct, tSpMode, o = {}) {
   const tSp = tSpMode === 'max' ? L.assumeSp(tgt.set, Dex.moves.get(move).category === 'Physical' ? 'worst-def-phys' : 'worst-def-spec') : (tgt.set.sp && L.spTotal(tgt.set.sp) > 0 ? tgt.set.sp : L.assumeSp(tgt.set, 'popular', tgt.cats));
-  const g = { tgt, move, kind, pct: +pct || 0, tSp, tSpMode, stat: offStatOf(move), dStat: defStatOf(move), aStage: +o.aStage || 0, dStage: +o.dStage || 0, cond: benchCond(me) };
+  const g = { tgt, move, kind, pct: +pct || 0, tSp, tSpMode, stat: offStatOf(move), dStat: defStatOf(move), aStage: +o.aStage || 0, dStage: +o.dStage || 0, cond: benchCond(me, { terrain: o.terrain, weather: o.weather }) };
   Object.defineProperty(g, 'label', { enumerable: true, get: () => goalLabel(g) });
   return g;
 }
@@ -172,6 +172,10 @@ function goalCheck(me, g, aSp) {
   const item = g.tgt.item || '';
   let note = '';
   if (item === 'Sitrus Berry' && rem <= r.hp / 2) { rem += Math.floor(r.hp / 4); note = ' + Sitrus'; }
+  // end of turn between the hits: Grassy Terrain heals grounded Pokemon 1/16, Leftovers 1/16
+  const t = g.tgt, grounded = !t.species.types.includes('Flying') && t.ability !== 'Levitate' && item !== 'Air Balloon';
+  if (g.cond.terrain === 'Grassy' && grounded) { rem += Math.floor(r.hp / 16); note += ' + Grassy lečenje'; }
+  if (item === 'Leftovers') { rem += Math.floor(r.hp / 16); note += ' + Leftovers'; }
   const gone = /Berry$/.test(item) || (g.move === 'Knock Off' && item && !/ite( [XYZ])?$/.test(item));
   const r2 = gone ? goalHit(me, g, aSp, { ...g.tgt, item: '' }) : r;
   if (!r2 || r2.error) return { ok: false, text: rng };
@@ -337,12 +341,12 @@ function optPanel() {
     <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-att">${opts}</select><select id="tt-mv"></select>
       <select id="tt-asp"><option value="max">njegov max Atk/SpA</option><option value="turn">njegov turnirski spread</option></select>
       njegov stage ${stageSel('id="tt-hst"', 0)} tvoj Def/SpD ${stageSel('id="tt-mst"', 0)}
-      ${cb('tt-intim', 'posle Intimidate')}${cb('tt-hh', 'Helping Hand')}${cb('tt-crit', 'crit')}<button id="tt-add">Dodaj</button></div>
+      <select id="tt-bter"><option value="auto">teren: po abilityju</option><option value="">bez terena</option><option>Grassy</option><option>Psychic</option><option>Electric</option><option>Misty</option></select><select id="tt-bwea"><option value="auto">vreme: po abilityju</option><option value="">bez vremena</option><option>Sun</option><option>Rain</option><option>Sand</option><option>Snow</option></select>${cb('tt-intim', 'posle Intimidate')}${cb('tt-hh', 'Helping Hand')}${cb('tt-crit', 'crit')}<button id="tt-add">Dodaj</button></div>
     <div class="small" style="margin-top:8px"><b>Mora da uradi (napad):</b></div>
     <div>${o.goals.map((g, i) => { const c = goalCheck(m, g, o.curSp); return `<div class="row small"><label><input type="checkbox" data-gi="${i}" ${g.on ? 'checked' : ''}> ${esc(g.label)}</label>tvoj ${STAT_NAME[g.stat]} ${stageSel(`data-gst="${i}"`, g.aStage)} njegov ${STAT_NAME[g.dStat]} ${stageSel(`data-gdst="${i}"`, g.dStage)}<span class="muted">sada ${esc(c.text)} ${c.ok ? '✓' : '✗'}</span></div>`; }).join('') || '<div class="small muted">Ništa izabrano (npr. Knock Off uvek OHKO-uje Sitrus Farigirafa).</div>'}</div>
     <div class="row small" style="margin-top:6px">Dodaj: <select id="tt-gmv">${damaging(m).map((mv) => `<option>${esc(mv)}</option>`).join('')}</select> → <select id="tt-gtgt">${opts}</select>
       <select id="tt-gkind"><option value="ohko">sigurni OHKO</option><option value="2hko">sigurni 2HKO</option><option value="pct">najmanje %</option></select><input type="number" id="tt-gpct" value="50" min="1" max="100" style="width:60px">
-      <select id="tt-gsp"><option value="turn">njihov turnirski spread</option><option value="max">njihov max bulk</option></select><button id="tt-gadd">Dodaj</button>
+      <select id="tt-gsp"><option value="turn">njihov turnirski spread</option><option value="max">njihov max bulk</option></select><select id="tt-gter"><option value="auto">teren: po abilityju</option><option value="">bez terena</option><option>Grassy</option><option>Psychic</option><option>Electric</option><option>Misty</option></select><select id="tt-gwea"><option value="auto">vreme: po abilityju</option><option value="">bez vremena</option><option>Sun</option><option>Rain</option><option>Sand</option><option>Snow</option></select><button id="tt-gadd">Dodaj</button>
       <span class="muted">(tvoj stage iz setupa: Atk ${stg(su.atk || 0)}, SpA ${stg(su.spa || 0)})</span></div>
     <div class="small" style="margin-top:8px"><b>Mora da prestigne:</b></div>
     <div>${(o.spe || []).map((s, i) => { const n = speNeed(m, s); return `<div class="row small"><label><input type="checkbox" data-si="${i}" ${s.on ? 'checked' : ''}> ${esc(speLabel(s))}</label>tvoj Spe ${stageSel(`data-sst="${i}"`, s.my.st)} njegov Spe ${stageSel(`data-shst="${i}"`, s.his.st)}<span class="muted">treba ${n == null ? 'nedostižno ni sa 32' : n + ' SP'} (${esc(speLine(m, s, o.curSpe).text)})</span></div>`; }).join('') || '<div class="small muted">Bez cilja brzine.</div>'}</div>
@@ -364,6 +368,8 @@ function openOpt(mi) {
 }
 // re-render the optimizer panel and keep every choice in it (speed, "Napad u", the add rows); `fresh`: ids that take
 // their new default instead (e.g. my speed stage after a new setup preset)
+// field chosen in an add row: 'auto' = the attacker's ability (undefined), '' = none
+const fieldOf = (p) => { const v = (id) => $(id).value; return { terrain: v('tt-' + p + 'ter') === 'auto' ? undefined : v('tt-' + p + 'ter'), weather: v('tt-' + p + 'wea') === 'auto' ? undefined : v('tt-' + p + 'wea') }; };
 function redrawOpt(fresh = []) {
   const keep = {};
   for (const e of document.querySelectorAll('#tt-opt [id^="tt-"]')) if (e.tagName === 'SELECT' || e.tagName === 'INPUT') keep[e.id] = e.type === 'checkbox' ? e.checked : e.value;
@@ -422,7 +428,7 @@ function wireTester() {
     if (e.target.id === 'tt-gadd') {
       const t = meta.filter((i) => i.ok)[+$('tt-gtgt').value]; const mv = $('tt-gmv').value; if (!t || !mv) return;
       const su = SETUPS[TT.opt.setup || ''] || {}, stat = offStatOf(mv);
-      TT.opt.goals.push(Object.assign(mkGoal(TT.opt.m, t, mv, $('tt-gkind').value, $('tt-gpct').value, $('tt-gsp').value, { aStage: su[stat] || 0 }), { on: true }));
+      TT.opt.goals.push(Object.assign(mkGoal(TT.opt.m, t, mv, $('tt-gkind').value, $('tt-gpct').value, $('tt-gsp').value, { aStage: su[stat] || 0, ...fieldOf('g') }), { on: true }));
       redrawOpt(); return;
     }
     if (e.target.id === 'tt-sadd') {
@@ -433,7 +439,7 @@ function wireTester() {
     }
     if (e.target.id === 'tt-add') {
       const a = meta.filter((i) => i.ok)[+$('tt-att').value]; const mv = $('tt-mv').value; if (!a || !mv) return;
-      const bb = mkBench(a, mv, { intim: $('tt-intim').checked, hh: $('tt-hh').checked, crit: $('tt-crit').checked, aSpMode: $('tt-asp').value, hisStage: +$('tt-hst').value, myStage: +$('tt-mst').value });
+      const bb = mkBench(a, mv, { intim: $('tt-intim').checked, hh: $('tt-hh').checked, crit: $('tt-crit').checked, aSpMode: $('tt-asp').value, ...fieldOf('b'), hisStage: +$('tt-hst').value, myStage: +$('tt-mst').value });
       TT.opt.benches.push({ b: bb, on: true, now: benchHit(bb, TT.opt.m, TT.rows[TT.opt.mi].sp) });
       redrawOpt();
     }
