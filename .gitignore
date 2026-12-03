@@ -10,3 +10,5 @@ truth/trial/
 truth/trial.out
 results-run.*
 results/deep/
+endgame/out-*.json
+endgame/*.log

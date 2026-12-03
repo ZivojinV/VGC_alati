@@ -170,9 +170,11 @@ function actualJoint(rp, N, ps, st, sd) {
     const mv = evs.find((e) => e.t === 'move' && e.mon === key && !e.from);
     if (!mv) return { kind: 'unknown' };
     const mega = evs.some((e) => e.t === 'mega' && e.mon === key);
-    let target = null;
+    let target = null, ally = false;
     if (mv.targetSlot && mv.targetSlot.slice(0, 2) !== ps) target = mv.targetSlot.slice(2) === 'a' ? 0 : 1;
-    return { kind: 'move', move: mv.move, target, mega };
+    // aimed at the partner's slot (e.g. KO your own Pokemon for a free switch-in)
+    else if (mv.targetSlot && mv.targetSlot !== ps + l && Dex.moves.get(mv.move).category !== 'Status' && ['normal', 'any'].includes(Dex.moves.get(mv.move).target)) ally = true;
+    return ally ? { kind: 'move', move: mv.move, target: null, ally: true, mega } : { kind: 'move', move: mv.move, target, mega };
   });
 }
 function matchJoint(list, act) {
@@ -181,6 +183,7 @@ function matchJoint(list, act) {
     if (b.kind === 'unknown') return true;
     if (a.kind !== b.kind) return false;
     if (a.kind === 'switch') return a.to === b.to;
+    if (!!a.ally !== !!b.ally) return false;
     return a.move === b.move && !!a.mega === !!b.mega && (loose || a.target == null || b.target == null || a.target === b.target);
   };
   let i = list.findIndex((j) => eq(j[0], act[0]) && eq(j[1], act[1]));

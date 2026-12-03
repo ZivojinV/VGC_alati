@@ -33,7 +33,9 @@ function __load(text, nick) {
   lastReplay = { rp, me, D, SPI };
   return lastReplay;
 }
-return { S, L, R, makeDmg, store, solverCfg, buildSolverState, regForWorker, actualJoint, matchJoint, evText, load: __load, get team() { return team; } };`;
+return { S, L, R, makeDmg, store, solverCfg, buildSolverState, regForWorker, actualJoint, matchJoint, evText, load: __load, get team() { return team; }, get meta() { return meta; },
+  // Pozicija editor: build a position from sets (tests)
+  PZ, pzEntry, pzBuild, pzEmptyField };`;
 }
 // minimal DOM: every element accepts anything and returns empty values
 function domStub() {

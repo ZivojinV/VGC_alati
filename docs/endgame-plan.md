@@ -8,7 +8,7 @@ A position that **can be solved to the end of the game**. Pokémon count alone d
 
 | Position | Target |
 |---|---|
-| ≤2v2 (any HP) | always solved to the end, seconds to ~1 min |
+| ≤2v2 (any HP) | always solved to the end, up to ~2 min (correct and well explained beats fast) |
 | 3v2 / 2v3 | solved to the end, ~1–few min |
 | 3v3, most Pokémon in 1–2-hit range | solved to the end within a few min |
 | larger (3v3 full HP, 4v2, 2v4 with chip) | try within the time budget; if not finished, labeled as an **estimate** |
@@ -88,7 +88,7 @@ So the first problem is not only speed: even a 2v2 at depth 14 does not count as
   - chance branches without re-simulation.
 - Values never change from speed work (bench signature + `test-endgame.mjs`).
 - **Done:**
-  - ≤2v2 any HP: median < 10 s, max < 60 s;
+  - ≤2v2 any HP: max < 2 min (agreed 3 Dec: correctness and clear output come first);
   - 3v2/2v3: max < 5 min;
   - 3v3 with most Pokémon in 1–2-hit range: < 5 min.
 
@@ -100,5 +100,32 @@ So the first problem is not only speed: even a 2v2 at depth 14 does not count as
 - The points where luck changes the outcome.
 - **Done:** a Playwright UI test passes, and you check 5 positions by hand.
 
+## Order (agreed 3 Dec)
+0 → 1 → 3 → 2 → 4 → 5 → 6. Brute-force comparison makes sense only once the engine solves to the end. Going through the overnight candidates together waits until the engine is trustworthy.
+
 ## Way of working
 For every step: tests → commit → push → a short report (what was found and fixed).
+
+## Status 3 Dec 2026
+- **Step 0 done:** `bench-endgame.mjs` + `endgame/suite.mjs` (254 positions: 54 from replays + 200 generated, seed 20261203).
+  Baseline (60 s per position, before the ally change, `endgame/out-before.md`):
+
+  | Class | Positions | Solved to the end | Median to solved |
+  |---|---|---|---|
+  | ≤2v2 | 134 | 28 (21%) | 1.7 s |
+  | 3v2/2v3 | 61 | 3 (5%) | 5.4 s |
+  | 3v3 low HP | 59 | 0 | – |
+
+  Most unsolved ≤2v2 reach depth 14: lines that cannot change the result (Protect chains 1/3, 1/9 …) stay open.
+- **Ally attacks (self-KO for a free switch-in)** are an option when they can KO the partner and someone is on the
+  bench, or trigger a modeled benefit (Stamina, Lightning Rod / Storm Drain, Contrary + stat-lowering secondary).
+  Never into a partner that Protects or switches. Values changed only in positions where ally attacks are options
+  (10 of 254, `endgame/compare.mjs before after2`). Not modeled yet (so not options yet): Justified, Weakness
+  Policy, Water/Volt Absorb, Sap Sipper, Steam Engine, Flash Fire, Anger Point, Weak Armor, Rattled, Kee/Maranga.
+- **Proof mode** (`S.proveExact`): unfinished line = loss (lower bound) / win (upper bound), the bounding side keeps
+  every option, all chance branched at every depth. Lower bound 100% = proven forced win.
+- **Open:** the self-KO regression (`test-endgame.mjs selfKO`) is PENDING. The proof reaches depth 2 in ~35 s and
+  needs ~3+ turns; Protect chains make the win chance only tend to 100%. Next: handle Protect chains (repeated
+  position) and speed, then the test must pass with STRICT=1.
+- Found on the way: a self-KO with nobody on the bench changed values (g:19: 0% → 21%), although it can never help.
+  Now excluded; why it changed the value is to be checked against brute force (step 2).

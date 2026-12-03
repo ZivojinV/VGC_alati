@@ -5,6 +5,7 @@ const S = (() => {
   const PROTECTS = ['Protect', 'Detect', 'Spiky Shield', "King's Shield", 'Baneful Bunker', 'Silk Trap', 'Burning Bulwark', 'Obstruct'];
   const SPREAD_T = ['allAdjacentFoes', 'allAdjacent'];
   const FOE_T = ['normal', 'any', 'adjacentFoe', 'randomNormal'];
+  const ALLY_HIT_T = ['normal', 'any']; // single-target attacks that may be aimed at the partner
   const INTIM_IMMUNE = ['Clear Body', 'White Smoke', 'Full Metal Body', 'Hyper Cutter', 'Inner Focus', 'Oblivious', 'Own Tempo', 'Scrappy', 'Mirror Armor'];
   const WEATHER_AB = { 'Drought': 'Sun', 'Drizzle': 'Rain', 'Sand Stream': 'Sand', 'Snow Warning': 'Snow', 'Orichalcum Pulse': 'Sun' };
   const TERRAIN_AB = { 'Psychic Surge': 'Psychic', 'Grassy Surge': 'Grassy', 'Electric Surge': 'Electric', 'Misty Surge': 'Misty', 'Hadron Engine': 'Electric' };
@@ -178,6 +179,29 @@ const S = (() => {
     const locked = choiceItem(m) && m.choiceLock && m.moves.some((x) => x.name === m.choiceLock) ? m.choiceLock : null;
     const enc = m.encore && m.moves.some((x) => x.name === m.encore.move) ? m.encore.move : null;
     const ally = activeMons(st, side)[1 - slot];
+    // An attack into your own partner is an option only when it can change something (kept rare on purpose):
+    // (a) it can KO the partner (highest roll, crit included) and someone is left on the bench: a free switch-in
+    //     at the end of the turn;
+    // (b) the hit triggers something good for the partner that the simulator models (Stamina, Lightning Rod /
+    //     Storm Drain, Contrary + a stat-lowering secondary). Other on-hit benefits (Justified, Weakness Policy,
+    //     Water/Volt Absorb, Sap Sipper, Steam Engine ...) are not simulated yet, so they are not options yet.
+    const allyHitMatters = (mv, mega) => {
+      if (!o.dmg) return false;
+      const atk = !!mega === !!m.mega ? m : (megaAtk || (megaAtk = { ...m, mega: true }));
+      const a2 = ab(ally);
+      if (a2 === 'Stamina') return true;
+      if ((a2 === 'Lightning Rod' && mv.type === 'Electric') || (a2 === 'Storm Drain' && mv.type === 'Water')) return true;
+      if (a2 === 'Contrary' && (mv.sec || []).some((x) => x.boosts && Object.values(x.boosts).some((v) => v < 0))) return true;
+      if (ally.hp >= 100 && hasItem(ally, 'Focus Sash')) return false;
+      // a KO of your own partner only helps when someone can come in for free
+      if (!st.bench[side].some((b) => alive(st.mons[b]))) return false;
+      let best = 0;
+      for (const crit of [false, true]) {
+        const r = o.dmg({ atk, def: ally, move: mv, spread: false, hh: false, st, defSide: side, crit });
+        if (r && r.pct) best = Math.max(best, r.rolls && r.rolls.length ? r.rolls[r.rolls.length - 1] : r.pct);
+      }
+      return best >= ally.hp;
+    };
     const anyImprison = foes.some((x) => alive(x) && x.imprison);
     for (const mv of m.moves) {
       if (locked && mv.name !== locked) { prune('Choice lock'); continue; }
@@ -208,6 +232,7 @@ const S = (() => {
             }
             acts.push(predict ? { kind: 'move', move: mv.name, target: t, mega, predict: true } : { kind: 'move', move: mv.name, target: t, mega });
           }
+          if (ALLY_HIT_T.includes(mv.target) && alive(ally) && allyHitMatters(mv, mega)) acts.push({ kind: 'move', move: mv.name, target: null, ally: true, mega });
         } else if (mv.category !== 'Status' && SPREAD_T.includes(mv.target) && o.dmg && foeSlots.length && foeSlots.every((t) => immune(mv, foes[t], mega)) && !(o.predictSwitch && foeBench)) {
           prune(foeBench ? 'napad u imunu metu (predikcije isključene)' : 'napad u imunu metu bez mogućeg switcha');
         } else if (mv.category === 'Status' && FOE_T.includes(mv.target)) {
@@ -234,6 +259,11 @@ const S = (() => {
     for (const x of a0) for (const y of a1) {
       if (x && y && x.kind === 'switch' && y.kind === 'switch' && (x.to === y.to || (opts && opts.inner))) continue;
       if (x && y && x.mega && y.mega) continue;
+      // an attack into the partner while the partner Protects or switches out hits nothing useful (or the Pokemon
+      // coming in): never a real choice
+      if ((x && x.ally && x.kind === 'move' && y && (y.kind === 'switch' || PROTECTS.includes(y.move))) || (y && y.ally && y.kind === 'move' && x && (x.kind === 'switch' || PROTECTS.includes(x.move)))) {
+        if (!ALLY_TARGET.includes((x.ally ? x : y).move)) continue;
+      }
       out.push([x, y]);
     }
     // never leave a side without an option (e.g. both actives can only switch inside the search, or nothing works):
@@ -713,12 +743,13 @@ const S = (() => {
       targets = foes.slice();
       if (mv.target === 'allAdjacent' && alive(ally)) targets.push(ally);
     } else {
-      let t = a.target != null ? st.mons[st.active[foeSide][a.target]] : null;
+      let t = a.ally ? ally || null : a.target != null ? st.mons[st.active[foeSide][a.target]] : null;
       const rd = c.redirect[foeSide];
       if (rd && alive(st.mons[rd.key]) && !(rd.powder && (types(m).includes('Grass') || hasItem(m, 'Safety Goggles')))) t = st.mons[rd.key];
       const rod = activeMons(st, foeSide).concat(alive(ally) ? [ally] : []).find((x) => alive(x) && ((ab(x) === 'Lightning Rod' && mv.type === 'Electric') || (ab(x) === 'Storm Drain' && mv.type === 'Water')));
       if (rod && rod.key !== m.key) { t = rod; applyBoosts(st, rod, { spa: 1 }, false, null); if (L) L.push(`${rod.name} ${ab(rod)} vuče ${mv.name}`); }
-      if (!alive(t)) t = foes[0] || null;
+      // a fainted foe target is replaced by the other foe; a fainted partner is not (the move fails, as in Showdown)
+      if (!alive(t)) t = a.ally && t === ally ? null : foes[0] || null;
       targets = t ? [t] : [];
     }
     if (!targets.length) return failMove('nema mete');
@@ -794,7 +825,7 @@ const S = (() => {
         if (['Emergency Exit', 'Wimp Out'].includes(ab(t)) && before >= 50 && t.hp < 50 && tSide !== side) emergencyExit(st, t, L);
         if (ab(t) === 'Stamina') applyBoosts(st, t, { def: 1 }, false, null);
         if (mv.name === 'Fake Out' && !c.moved[t.key] && ab(t) !== 'Inner Focus' && !hasItem(t, 'Covert Cloak')) c.flinch[t.key] = true;
-        if (tSide !== side && ab(m) !== 'Sheer Force' && !hasItem(t, 'Covert Cloak') && ab(t) !== 'Shield Dust') secondaryOn(st, m, t, mv, c, L);
+        if ((tSide !== side || a.ally) && ab(m) !== 'Sheer Force' && !hasItem(t, 'Covert Cloak') && ab(t) !== 'Shield Dust') secondaryOn(st, m, t, mv, c, L);
         if ((mv.type === 'Fire' || mv.name === 'Scald' || mv.name === 'Scorching Sands') && t.status === 'frz') { t.status = ''; if (L) L.push(`${t.name} se odmrzao`); }
         if (mv.name === 'Knock Off' && t.item && !t.itemGone && !t.mega) { t.itemGone = true; t.unburdenOn = true; }
         if (mv.name === 'Clear Smog') t.boosts = {};
@@ -1155,6 +1186,7 @@ const S = (() => {
     return v;
   }
   const leafVal = (st, ctx) => {
+    if (ctx.bound) return ctx.bound === 'lo' ? 0 : 1;
     if (!ctx.win) return score(st, ctx.W, ctx.keys) - ctx.base;
     const h = winLeaf(st, ctx);
     if (!ctx.exact || ctx.noRollout) return h;
@@ -1337,7 +1369,8 @@ const S = (() => {
     let R = init.R.slice(), C = init.C.slice();
     let sol = null;
     const eps = ctx.win ? 1e-4 : 1e-3;
-    const brK = brKarg === 'leaf' ? (ctx.brKLeaf || 10) : brKarg || Infinity;
+    const brK0 = brKarg === 'leaf' ? (ctx.brKLeaf || 10) : brKarg || Infinity;
+    const brKR = ctx.bound === 'hi' ? Infinity : brK0, brKC = ctx.bound === 'lo' ? Infinity : brK0;
     // cheap ordering for best-response candidates: 1-turn leaf value vs current support
     const quick = new Map();
     // at the last level the cheap estimate IS the exact cell value: reuse it and check every option
@@ -1356,7 +1389,7 @@ const S = (() => {
       // my best response
       const rowsOut = mj.map((_, i) => i).filter((i) => !R.includes(i));
       if (rowsOut.length) {
-        const order = rowsOut.map((i) => [i, suppC.reduce((a, [j, p]) => a + p * q(i, j), 0)]).sort((a, b) => b[1] - a[1]).slice(0, brK);
+        const order = rowsOut.map((i) => [i, suppC.reduce((a, [j, p]) => a + p * q(i, j), 0)]).sort((a, b) => b[1] - a[1]).slice(0, brKR);
         let bi = -1, bv = sol.value + eps;
         // values are win chances in [0, 1]: stop a candidate as soon as even winning every remaining cell can't beat bv
         const sc = suppC.slice().sort((a, b) => b[1] - a[1]);
@@ -1370,7 +1403,7 @@ const S = (() => {
       // his best response
       const colsOut = oj.map((_, j) => j).filter((j) => !C.includes(j));
       if (colsOut.length) {
-        const order = colsOut.map((j) => [j, suppR.reduce((a, [i, p]) => a + p * q(i, j), 0)]).sort((a, b) => a[1] - b[1]).slice(0, brK);
+        const order = colsOut.map((j) => [j, suppR.reduce((a, [i, p]) => a + p * q(i, j), 0)]).sort((a, b) => a[1] - b[1]).slice(0, brKC);
         let bj = -1, bv = sol.value - eps;
         const sr = suppR.slice().sort((a, b) => b[1] - a[1]);
         for (const [j] of order) {
@@ -1381,12 +1414,14 @@ const S = (() => {
         if (bj >= 0) { C.push(bj); added = true; }
       }
       if (!added) break;
+      if (round === 39) ctx.unconverged = true; // proof mode: a bound from an unfinished oracle is not a proof
     }
     return { R, C, sol, cell };
   }
   function nodeValueExactInner(st, depth, ctx, sk) {
-    const o = { dmg: ctx.dmg, predictSwitch: false, inner: true };
-    const mj = jointActions(st, 'me', o), oj = jointActions(st, 'opp', o);
+    // proof mode: for a lower bound HE keeps every legal option (no "realistic" pruning), for an upper bound I do
+    const mj = jointActions(st, 'me', { dmg: ctx.dmg, predictSwitch: false, inner: ctx.bound !== 'hi' });
+    const oj = jointActions(st, 'opp', { dmg: ctx.dmg, predictSwitch: false, inner: ctx.bound !== 'lo' });
     const k0 = ctx.K0 || 3;
     // start from the equilibrium support found at the previous search depth (same position), if any
     const prev = sk && ctx.supp ? ctx.supp.get(sk) : null;
@@ -1496,6 +1531,21 @@ const S = (() => {
         b.plan = planTree(st, mine, theirs, b, b.ctx, { ms: (opts && opts.planMs) || ms });
       } catch (e) { b.line = b.line || null; }
     }
+  }
+  // Proof of a result instead of an estimate. The same exact search, but an unfinished line counts as a loss
+  // ('lo': lower bound) or a win ('hi': upper bound), the bounding opponent keeps every legal option, and every
+  // chance event (rolls, crits, misses, secondary effects) is branched at every depth. A move whose lower bound is
+  // 100% is a PROVEN forced win (whatever he does, including luck); lo = hi means the position is solved.
+  // Returns { lo, hi } (each an endgameExact result, hi only when asked) — rows' maximin 'worst' are proven guarantees.
+  function proveExact(st, mine, theirs, baseCtx, budgetMs, must, opts) {
+    const o = opts || {};
+    const D = o.chance || 8;
+    const run = (bound, ms) => endgameExact(st, mine, theirs, { ...baseCtx, bound, Droot: D, Dinner: D, Eroot: D, Einner: D }, ms, null, must, false,
+      { maximin: true, untilFull: true, line: false, noLines: true, maximinRows: o.rows || 12, onDepth: o.onDepth ? (b) => o.onDepth(bound, b) : null });
+    const t0 = Date.now();
+    const lo = run('lo', o.hi ? budgetMs / 2 : budgetMs);
+    const hi = o.hi ? run('hi', budgetMs - (Date.now() - t0)) : null;
+    return { lo, hi, proven: !!(lo && !lo.ctx.unconverged) };
   }
   // Parallel endgameExact: every root cell (a full search of the position after one turn) is computed by a pool
   // of workers, each with its own transposition table. The root double oracle, move ordering, the option rows
@@ -1935,6 +1985,6 @@ const S = (() => {
     const tot = n('me') + n('opp');
     return tot <= 2 ? 12 : tot <= 3 ? 8 : tot <= 4 ? 5 : 4;
   }
-  return { endgameExact, endgameExactPar, makeCellWorker, principalLineExact, planTree, followLine, safeStep, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
+  return { endgameExact, proveExact, endgameExactPar, makeCellWorker, principalLineExact, planTree, followLine, safeStep, solveLP, doubleOracle, solveRootExact, speedAdv, stateKey, endgameK, outcomes, branches, terminal, replOptions, applyRepl, topK, nodeValue, rootCell, principalLine, afterTurnValue, gameValue, WIN, priorWeights, unmodeled, DEFAULT_P, parseConfig, monActions, jointActions, describe, simulate, score, buildMatrix, solveNash, rankOptions, speedOf, evalCell, DEFAULT_W, onEntry };
 })();
 // ==SOLVER END==
