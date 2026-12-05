@@ -63,8 +63,8 @@ function calcWith(o) {
     const [mn, mx] = r.range();
     const hp = def.maxHP();
     let ko = '', desc = '';
-    try { ko = r.kochance().text || ''; } catch {}
-    try { desc = spDesc(r.desc()); } catch {}
+    // the search only needs the rolls: KO chance and description text are the slowest part of a calc call
+    if (!o.noText) { try { ko = r.kochance().text || ''; } catch {} try { desc = spDesc(r.desc()); } catch {} }
     const minPct = (mn / hp) * 100, maxPct = (mx / hp) * 100;
     let rolls = Array.isArray(r.damage) ? r.damage : [r.damage];
     if (Array.isArray(rolls[0])) rolls = rolls[0].map((_, i) => r.damage.reduce((acc, dd) => acc + (dd[i] || 0), 0));
@@ -134,7 +134,7 @@ function makeDmg(reg) {
     const sc = st.sides[defSide] || {};
     const ab = atk.boosts || {}, db = def.boosts || {};
     const cond = { bpMult: bpMult || 1, weather: st.weather, terrain: st.terrain, hh, crit: !!crit, fainted: 0, reflect: sc.reflect > 0, ls: sc.ls > 0, veil: sc.veil > 0, fg: false, single: !spread };
-    const r = calcWith({ atkInfo: infoOf(ra, atk), aSp: ra.sp, aBoosts: { atk: ab.atk | 0, spa: ab.spa | 0 }, aStatus: atk.status === 'brn' ? 'brn' : '', defInfo: infoOf(rd, def), dSp: rd.sp, dBoosts: { def: db.def | 0, spd: db.spd | 0 }, moveName: move.name, cond });
+    const r = calcWith({ atkInfo: infoOf(ra, atk), aSp: ra.sp, aBoosts: { atk: ab.atk | 0, spa: ab.spa | 0 }, aStatus: atk.status === 'brn' ? 'brn' : '', defInfo: infoOf(rd, def), dSp: rd.sp, dBoosts: { def: db.def | 0, spd: db.spd | 0 }, moveName: move.name, cond, noText: true });
     let eff = 1;
     try { if (typeof Dex.getEffectiveness === 'function') { const t = def.mega && def.megaForm ? def.megaForm.types : def.types; eff = Math.pow(2, Dex.getEffectiveness(move.type, t)); } } catch (e) { /* ignore */ }
     return { pct: r && !r.error ? r.medPct : 0, eff, rolls: r && !r.error && r.rollsPct && r.rollsPct.length > 1 ? r.rollsPct : null };

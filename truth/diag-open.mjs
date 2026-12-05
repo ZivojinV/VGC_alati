@@ -15,8 +15,9 @@ const mine = S.jointActions(st, 'me', { dmg, predictSwitch: false }), theirs = S
 let opens = new Map();
 const ctx = { dmg, W: cfg.W, keys: cfg.keys, P: cfg.P, blend: cfg.P.blend ?? S.DEFAULT_P.blend, K: 6, base: S.score(st, cfg.W, cfg.keys), nodes: 0, sims: 0, deadline: 0, Droot: 2, Dinner: 1, win: true, Eroot: 1, Einner: 0,
   onOpen: (s) => { const k = show(s); opens.set(k, (opens.get(k) || 0) + 1); } };
+const T0 = Date.now();
 const b = S.endgameExact(st, mine, theirs, ctx, ms, null, {}, false, { maximin: !!process.env.MM, untilFull: true, onDepth: (x) => {
-  console.log('d', x.d, 'v', x.value.toFixed(4), 'full', x.full, 'err', +x.err.toFixed(5), 'new open leaves', opens.size);
+  console.log('d', x.d, 'ms', Date.now() - T0, 'v', x.value.toFixed(4), 'full', x.full, 'err', +x.err.toFixed(5), 'new open leaves', opens.size);
   if (x.d === showD) console.log([...opens.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => '   ' + n + '  ' + k).join('\n'));
   opens = new Map();
 } });
