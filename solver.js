@@ -1201,13 +1201,28 @@ const S = (() => {
     const r = rolloutVal(st, ctx);
     return r == null ? h : 0.65 * r + 0.35 * h;
   };
+  // Bounds (win mode): besides its value, every search function leaves on ctx the interval [ctx.lo, ctx.hi] the
+  // value would be in if every line cut at the depth limit were a loss (lo) or a win (hi). hi - lo = how much the
+  // lines not searched to the end can still change the result; 0 = solved to the end.
+  const OPEN_LO = 0, OPEN_HI = 1;
+  const lpVal = (M) => (M.length === 1 && M[0].length === 1 ? M[0][0] : solveLP(M).value);
   function afterTurnValue(st, depth, ctx) {
     const t = terminal(st);
-    if (t !== null) return termVal(st, t, ctx);
-    if (depth <= 0) { ctx.open = true; return leafVal(st, ctx); }
+    if (t !== null) { const v = termVal(st, t, ctx); ctx.lo = ctx.hi = v; return v; }
+    if (depth <= 0) { ctx.open = true; ctx.lo = OPEN_LO; ctx.hi = OPEN_HI; if (ctx.onOpen) ctx.onOpen(st); return leafVal(st, ctx); }
     const rm = replOptions(st, 'me'), ro = replOptions(st, 'opp');
-    const R = rm.map((a) => ro.map((b) => nodeValue(applyRepl(st, a, b, null), depth, ctx)));
-    return gameValue(R, null, 0);
+    const L = [], H = [];
+    const R = rm.map((a, x) => { L.push([]); H.push([]); return ro.map((b) => { const v = nodeValue(applyRepl(st, a, b, null), depth, ctx); L[x].push(ctx.lo); H[x].push(ctx.hi); return v; }); });
+    const v = gameValue(R, null, 0);
+    ctx.lo = lpVal(L); ctx.hi = lpVal(H);
+    return v;
+  }
+  // one (my, his) cell from its one-turn outcomes, with bounds
+  function sumOuts(outs, depth, ctx) {
+    let v = 0, lo = 0, hi = 0;
+    for (const o of outs) { v += o.p * afterTurnValue(o.st, depth, ctx); lo += o.p * ctx.lo; hi += o.p * ctx.hi; }
+    ctx.lo = lo; ctx.hi = hi;
+    return v;
   }
   // lastMove / lastFailed / item only matter when some Pokemon can use them (Encore, Disable, Instruct / Stomping Tantrum / Trick)
   const LM_MOVES = ['Encore', 'Disable', 'Instruct'], LF_MOVES = ['Stomping Tantrum', 'Temper Flare'], IT_MOVES = ['Trick', 'Switcheroo'];
@@ -1234,13 +1249,14 @@ const S = (() => {
   function nodeValue(st, depth, ctx) {
     ctx.nodes++;
     const t = terminal(st);
-    if (t !== null) return termVal(st, t, ctx);
-    if (depth <= 0 || (ctx.deadline && Date.now() > ctx.deadline)) { if (depth > 0) ctx.cut = true; ctx.open = true; return leafVal(st, ctx); }
+    if (t !== null) { const v = termVal(st, t, ctx); ctx.lo = ctx.hi = v; return v; }
+    if (depth <= 0 || (ctx.deadline && Date.now() > ctx.deadline)) { if (depth > 0) ctx.cut = true; ctx.open = true; ctx.lo = OPEN_LO; ctx.hi = OPEN_HI; if (ctx.onOpen) ctx.onOpen(st); return leafVal(st, ctx); }
     let mk = null, sk = null;
-    if (ctx.memo) { sk = stateKey(st); mk = (ctx.exact ? 'x' : '') + depth + '#' + sk; const hit = ctx.memo.get(mk); if (hit !== undefined) { ctx.hits = (ctx.hits || 0) + 1; if (hit.open) ctx.open = true; return hit.v; } }
+    if (ctx.memo) { sk = stateKey(st); mk = (ctx.exact ? 'x' : '') + depth + '#' + sk; const hit = ctx.memo.get(mk); if (hit !== undefined) { ctx.hits = (ctx.hits || 0) + 1; if (hit.open) ctx.open = true; ctx.lo = hit.lo; ctx.hi = hit.hi; return hit.v; } }
     const openBefore = ctx.open; ctx.open = false;
     const v = ctx.exact ? nodeValueExactInner(st, depth, ctx, sk) : nodeValueInner(st, depth, ctx);
-    if (mk) { if (ctx.memo.size >= MEMCAP.memo * (ctx.capScale || 1)) ctx.memo.clear(); ctx.memo.set(mk, { v, open: ctx.open }); }
+    if (!ctx.open) ctx.lo = ctx.hi = v;
+    if (mk) { if (ctx.memo.size >= MEMCAP.memo * (ctx.capScale || 1)) ctx.memo.clear(); ctx.memo.set(mk, { v, open: ctx.open, lo: ctx.lo, hi: ctx.hi }); }
     ctx.open = ctx.open || openBefore;
     return v;
   }
@@ -1248,19 +1264,19 @@ const S = (() => {
     const o = { dmg: ctx.dmg, predictSwitch: false, inner: true };
     const mj = jointActions(st, 'me', o), oj = jointActions(st, 'opp', o);
     const mi = topK(st, 'me', mj, ctx, ctx.K), oi = topK(st, 'opp', oj, ctx, ctx.K);
-    const A = mi.map((i) => oi.map((j) => {
-      let v = 0;
-      for (const o of outcomes(st, mj[i], oj[j], ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0)) v += o.p * afterTurnValue(o.st, depth - 1, ctx);
+    const L = [], H = [];
+    const A = mi.map((i, x) => { L.push([]); H.push([]); return oi.map((j) => {
+      const v = sumOuts(outcomes(st, mj[i], oj[j], ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0), depth - 1, ctx);
+      L[x].push(ctx.lo); H[x].push(ctx.hi);
       return v;
-    }));
+    }); });
     const pw = priorWeights(st, 'opp', oi.map((j) => oj[j]), ctx.P, ctx.dmg);
+    ctx.lo = gameValue(L, pw, ctx.blend); ctx.hi = gameValue(H, pw, ctx.blend);
     return gameValue(A, pw, ctx.blend);
   }
   // Root: value of each (my, opp) pair from candidate lists, searching `depth` turns in total.
   function rootCell(st, myJ, oppJ, depth, ctx) {
-    let v = 0;
-    for (const o of outcomes(st, myJ, oppJ, ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot)) v += o.p * afterTurnValue(o.st, depth - 1, ctx);
-    return v;
+    return sumOuts(outcomes(st, myJ, oppJ, ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot), depth - 1, ctx);
   }
   // Principal line: best reply sequence for display (my best vs opp most likely), up to depth turns.
   function principalLine(st, myJ, oppJ, depth, ctx) {
@@ -1367,13 +1383,12 @@ const S = (() => {
   // current equilibrium (best response), until neither side can improve. Candidates for the best-response
   // check are ordered by a cheap 1-turn estimate and the top ctx.brK (default all) are checked at full depth.
   function exactCell(st, myJ, oppJ, depth, ctx) {
-    let v = 0;
-    for (const o of outcomes(st, myJ, oppJ, ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0)) v += o.p * afterTurnValue(o.st, depth - 1, ctx);
-    return v;
+    return sumOuts(outcomes(st, myJ, oppJ, ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0), depth - 1, ctx);
   }
   function doubleOracle(st, mj, oj, cellFn, ctx, init, brKarg) {
-    const cache = new Map();
-    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { v = cellFn(i, j, outsOf); cache.set(k, v); } return v; };
+    const cache = new Map(), bnd = new Map();
+    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { ctx.lo = ctx.hi = undefined; v = cellFn(i, j, outsOf); cache.set(k, v); bnd.set(k, [ctx.lo === undefined ? v : ctx.lo, ctx.hi === undefined ? v : ctx.hi]); } return v; };
+    const cellB = (i, j) => { cell(i, j); return bnd.get(i * 4096 + j); };
     let R = init.R.slice(), C = init.C.slice();
     let sol = null;
     const eps = ctx.win ? 1e-4 : 1e-3;
@@ -1424,7 +1439,9 @@ const S = (() => {
       if (!added) break;
       if (round === 39) ctx.unconverged = true; // proof mode: a bound from an unfinished oracle is not a proof
     }
-    return { R, C, sol, cell };
+    // bounds of the game the oracle settled on (R × C): lo/hi = the same game with every open line lost / won
+    const bounds = () => { if (!sol) return [OPEN_LO, OPEN_HI]; const M = R.map((i) => C.map((j) => cellB(i, j))); return [lpVal(M.map((r) => r.map((b) => b[0]))), lpVal(M.map((r) => r.map((b) => b[1])))]; };
+    return { R, C, sol, cell, cellB, bounds };
   }
   function nodeValueExactInner(st, depth, ctx, sk) {
     // proof mode: for a lower bound HE keeps every legal option (no "realistic" pruning), for an upper bound I do
@@ -1440,11 +1457,13 @@ const S = (() => {
     const shared = (ctx.Dinner == null || ctx.Dinner === 1) && !ctx.Einner;
     const res = doubleOracle(st, mj, oj, (i, j, outsOf) => {
       if (!shared) return exactCell(st, mj[i], oj[j], depth, ctx);
-      let v = 0; for (const o of outsOf(i, j)) v += o.p * afterTurnValue(o.st, depth - 1, ctx); return v;
+      return sumOuts(outsOf(i, j), depth - 1, ctx);
     }, ctx, init, leaf ? 'leaf' : ctx.brK);
     if (sk && ctx.supp && res.sol && ctx.supp.size >= MEMCAP.supp * (ctx.capScale || 1)) ctx.supp.clear();
     if (sk && ctx.supp && res.sol) ctx.supp.set(sk, { R: res.R.filter((_, k) => res.sol.x[k] > 1e-6), C: res.C.filter((_, k) => res.sol.y[k] > 1e-6) });
     ctx.doNodes = (ctx.doNodes || 0) + 1; ctx.doRows = (ctx.doRows || 0) + res.R.length + res.C.length;
+    if (!res.sol) ctx.open = true;
+    [ctx.lo, ctx.hi] = res.bounds();
     return res.sol ? res.sol.value : leafVal(st, ctx);
   }
   // Root of the exact search: equilibrium (double oracle) plus every listed option of mine evaluated against
@@ -1453,12 +1472,14 @@ const S = (() => {
     const k0 = ctx.K0 || 3;
     const init = { R: topK(st, 'me', mj, ctx, k0, extra && extra.mine), C: topK(st, 'opp', oj, ctx, k0, extra && extra.opp) };
     let n = 0;
-    const cellFn = (i, j) => { let v = 0; for (const o of outcomes(st, mj[i], oj[j], ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot)) v += o.p * afterTurnValue(o.st, depth - 1, ctx); n++; if (ctx.onRoot) ctx.onRoot(n); return v; };
+    const cellFn = (i, j) => { const v = sumOuts(outcomes(st, mj[i], oj[j], ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot), depth - 1, ctx); n++; if (ctx.onRoot) ctx.onRoot(n); return v; };
     return doubleOracle(st, mj, oj, cellFn, ctx, init, ctx.brKRoot || 16);
   }
 
   // Exact endgame by iterative deepening of the double-oracle search (synchronous; the page runs it in a worker).
   // Returns values of my options against the equilibrium support plus his most likely options.
+  // solved to the end = the lines cut at the depth limit can change the result by at most this much
+  const ENDGAME_TOL = 0.001;
   function endgameExact(st, mine, theirs, baseCtx, budgetMs, onProgress, must, allRows, opts) {
     const deadline = Date.now() + budgetMs;
     const memo = new Map(), supp = new Map(), rollMemo = new Map();
@@ -1493,7 +1514,10 @@ const S = (() => {
       const eqY = cols.map((j) => { const k = res.C.indexOf(j); return k >= 0 ? res.sol.y[k] : 0; });
       const stable = prev && d >= 3 && Math.abs(res.sol.value - prev.value) < 0.005;
       const eqX = res.R.map((i, k) => [i, res.sol.x[k]]).filter(([, p]) => p > 1e-6);
-      const cand = { d, rows, cols, eqY, eqX, value: res.sol.value, ctx, solved: !ctx.open || (!(opts && opts.untilFull) && !!stable), full: !ctx.open, exact: true, sims: ctx.sims };
+      // bounds of the value: lines cut at the depth limit counted as lost / won
+      const tol = opts && opts.tol != null ? opts.tol : ENDGAME_TOL;
+      const [lo, hi] = ctx.open ? res.bounds() : [res.sol.value, res.sol.value];
+      const cand = { d, rows, cols, eqY, eqX, value: res.sol.value, lo, hi, err: hi - lo, ctx, solved: hi - lo <= tol || (!(opts && opts.untilFull) && !!stable), full: hi - lo <= tol, exact: true, sims: ctx.sims };
       if (opts && opts.maximin) {
         // guaranteed result of a move: its worst case over EVERY reply he has this turn (best play afterwards)
         const byEq = [...rows.entries()].map(([i, v]) => [i, v.reduce((a, w, k) => a + w * eqY[k], 0)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
@@ -1513,12 +1537,17 @@ const S = (() => {
           }
           if (ctx.cut) break;
           per.sort((a, b) => a[1] - b[1]);
-          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff });
+          let wLo = Infinity, wHi = Infinity;
+          for (const [j] of per) { const b = res.cellB(i, j); if (b[0] < wLo) wLo = b[0]; if (b[1] < wHi) wHi = b[1]; }
+          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff, lo: wLo, hi: wHi });
           if (!cutoff && worst > gBest) gBest = worst;
           if (onProgress) onProgress(d, out.length, candRows.length, 'maximin');
         }
         if (ctx.cut) break;
         cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
+        // the safe move's guarantee must be settled too
+        const sf = cand.maximin.find((m) => !m.bound);
+        if (sf && ctx.open) { cand.err = Math.max(cand.err, sf.hi - sf.lo); cand.full = cand.err <= tol; if (opts.untilFull) cand.solved = cand.full; }
       }
       best = cand;
       if (opts && opts.onDepth) { if (!opts.noLines) addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }
@@ -1569,7 +1598,7 @@ const S = (() => {
     for (let d = 1; d <= 14; d++) {
       const ctx = { ...baseCtx, exact: true, memo: null, supp: null, rollMemo: null, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner };
       if (onProgress) onProgress(d, 0, 1);
-      const cache = new Map();
+      const cache = new Map(), bnd = new Map();
       let open = false, cut = false, sims = 0, done = 0;
       const need = async (pairs, phase) => {
         const miss = [], seen = new Set();
@@ -1577,7 +1606,7 @@ const S = (() => {
         if (!miss.length || cut) return;
         if (Date.now() > deadline) { cut = true; return; }
         const res = await pool.cells(d, miss, deadline, (n) => { if (!onProgress) return; if (!phase) onProgress(d, done + n, 0, 'root'); else if (phase === 'rows') onProgress(d, n, miss.length); });
-        res.forEach((r, n) => { const [i, j] = miss[n]; cache.set(i * 4096 + j, r.v); if (r.open) open = true; if (r.cut) cut = true; sims += r.sims || 0; });
+        res.forEach((r, n) => { const [i, j] = miss[n]; cache.set(i * 4096 + j, r.v); bnd.set(i * 4096 + j, [r.lo == null ? r.v : r.lo, r.hi == null ? r.v : r.hi]); if (r.open) open = true; if (r.cut) cut = true; sims += r.sims || 0; });
         done += miss.length;
       };
       const cell = (i, j) => cache.get(i * 4096 + j);
@@ -1628,7 +1657,10 @@ const S = (() => {
       const eqY = cols.map((j) => { const k = C.indexOf(j); return k >= 0 ? sol.y[k] : 0; });
       const stable = prev && d >= 3 && Math.abs(sol.value - prev.value) < 0.005;
       const eqX = R.map((i, k) => [i, sol.x[k]]).filter(([, p]) => p > 1e-6);
-      const cand = { d, rows, cols, eqY, eqX, value: sol.value, solved: !open || (!(opts && opts.untilFull) && !!stable), full: !open, exact: true, sims, par: P };
+      const tol = opts && opts.tol != null ? opts.tol : ENDGAME_TOL;
+      const cb = (i, j) => bnd.get(i * 4096 + j);
+      const lo = open ? lpVal(R.map((i) => C.map((j) => cb(i, j)[0]))) : sol.value, hi = open ? lpVal(R.map((i) => C.map((j) => cb(i, j)[1]))) : sol.value;
+      const cand = { d, rows, cols, eqY, eqX, value: sol.value, lo, hi, err: hi - lo, solved: hi - lo <= tol || (!(opts && opts.untilFull) && !!stable), full: hi - lo <= tol, exact: true, sims, par: P };
       if (opts && opts.maximin) {
         const byEq = [...rows.entries()].map(([i, v]) => [i, v.reduce((a, w, k) => a + w * eqY[k], 0)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
         const candRows = [...new Set([...eqR, ...byEq.slice(0, 6), ...mm])].slice(0, opts.maximinRows || 8);
@@ -1649,12 +1681,16 @@ const S = (() => {
           }
           if (cut) break;
           per.sort((a, b) => a[1] - b[1]);
-          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff });
+          let wLo = Infinity, wHi = Infinity;
+          for (const [j] of per) { const b = cb(i, j); if (b[0] < wLo) wLo = b[0]; if (b[1] < wHi) wHi = b[1]; }
+          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff, lo: wLo, hi: wHi });
           if (!cutoff && worst > gBest) gBest = worst;
           if (onProgress) onProgress(d, out.length, candRows.length, 'maximin');
         }
         if (cut) break;
         cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
+        const sf = cand.maximin.find((m) => !m.bound);
+        if (sf && open) { cand.err = Math.max(cand.err, sf.hi - sf.lo); cand.full = cand.err <= tol; if (opts.untilFull) cand.solved = cand.full; }
       }
       best = cand;
       if (opts && opts.onDepth) { await addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }
@@ -1684,9 +1720,8 @@ const S = (() => {
     return {
       cell(i, j, d, deadline) {
         const ctx = mk(deadline);
-        let v = 0;
-        for (const o of outcomes(st, mine[i], theirs[j], ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot)) v += o.p * afterTurnValue(o.st, d - 1, ctx);
-        return { v, open: ctx.open, cut: ctx.cut, sims: ctx.sims };
+        const v = sumOuts(outcomes(st, mine[i], theirs[j], ctx.dmg, ctx.Droot == null ? 2 : ctx.Droot, ctx, ctx.Eroot == null ? 1 : ctx.Eroot), d - 1, ctx);
+        return { v, open: ctx.open, cut: ctx.cut, sims: ctx.sims, lo: ctx.open ? ctx.lo : v, hi: ctx.open ? ctx.hi : v };
       },
       line(i, j, depth, ms) { return principalLineExact(st, mine[i], theirs[j], depth, mk(Date.now() + ms), 8); },
     };

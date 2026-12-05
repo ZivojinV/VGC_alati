@@ -120,7 +120,7 @@ function pzRestore() { try { const o = JSON.parse(store.get('pz', 'null')); if (
 function pzSaveRes(z) {
   try {
     const r = z.res;
-    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, plan: r.plan || null, par: r.par || 0 } }));
+    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, lo: r.lo, hi: r.hi, err: r.err, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, plan: r.plan || null, par: r.par || 0 } }));
   } catch { /* storage full: keep going */ }
 }
 function pzLoadRes() {
@@ -193,7 +193,7 @@ async function pzRun() {
   try {
     res = await endgameExact(st, mine, theirs, ctx, 7 * 24 * 3600000, (d, a, n, ph, cells) => {
       const what = ph === 'root' ? `rešavam ovaj turn: ${cells} kombinacija izračunato` : ph === 'maximin' ? `proveravam siguran potez protiv svakog njegovog odgovora ${Math.round((a / n) * 100)}%` : ph === 'depth' ? 'gotovo' : `ocenjujem tvoje opcije ${Math.round((a / n) * 100)}%`;
-      stat.textContent = `Računam ${size} (sve opcije obe strane): dubina ${d} turna · ${what} · ${((performance.now() - t0) / 1000).toFixed(0)} s${PZ.res && PZ.res.partial ? ` · rezultat ispod je sa dubine ${PZ.res.res.d}` : ''}`;
+      stat.textContent = `Računam ${size} (sve opcije obe strane): dubina ${d} turna · ${what} · ${((performance.now() - t0) / 1000).toFixed(0)} s${PZ.res && PZ.res.partial ? ` · rezultat ispod je sa dubine ${PZ.res.res.d}${PZ.res.res.lo != null ? ` (između ${pctTxt(PZ.res.res.lo)} i ${pctTxt(PZ.res.res.hi)})` : ''}` : ''}`;
     }, {}, reg, false, { maximin: true, untilFull: true, par: store.get('pz-par', '0') === '1', onDepth: (b) => { PZ.res = { ...base, res: b, partial: true, ms: Math.round(performance.now() - t0) }; pzSaveRes(PZ.res); pzRender(); } });
   } catch (e) { out.innerHTML = `<div class="panel"><p class="small bad">Greška: ${esc(String(e.message || e))}</p></div>`; }
   PZ.running = false; $('pz-go').disabled = false; $('pz-stop').style.display = 'none';
@@ -224,13 +224,14 @@ function pzRender() {
   const safe = res.maximin && ((ps && res.maximin.find((m) => m.i === ps.i)) || res.maximin[0]);
   const tieLuck = ps && res.maximin[0] && res.maximin[0].i !== ps.i;
   const tr = res.plan && res.plan.tree;
-  const picker = res.cols.map((j, k) => ({ j, p: model[k] })).sort((a, b) => b.p - a.p).slice(0, 10);
   const g = safe ? safe.worst : null, v = res.value;
-  const verdict = g != null && g >= 0.97 ? 'Siguran put ka pobedi, šta god on odigrao' : g != null && g >= 0.8 ? 'Vrlo verovatna pobeda, šta god on odigrao' : v >= 0.8 ? 'Vrlo verovatan put ka pobedi uz najbolju igru' : v >= 0.6 ? 'Prednost' : v > 0.4 ? 'Otvorena pozicija' : v > 0.2 ? 'Lošije za tebe' : v > 0.03 ? 'Teško: treba ti njegova greška' : 'Izgubljeno uz njegovu tačnu igru';
-  const depthTxt = res.full ? `rešeno do kraja (${res.d} turna)` : `dubina ${res.d} turna, dalje procena${z.partial && PZ.running ? '; računam dublje' : ''}`;
+  const verdict = g != null && g >= 0.999 && res.full ? 'Forsirana pobeda: pobeđuješ šta god on odigrao' : g != null && g >= 0.97 ? 'Siguran put ka pobedi, šta god on odigrao' : g != null && g >= 0.8 ? 'Vrlo verovatna pobeda, šta god on odigrao' : v >= 0.8 ? 'Vrlo verovatan put ka pobedi uz najbolju igru' : v >= 0.6 ? 'Prednost' : v > 0.4 ? 'Otvorena pozicija' : v > 0.2 ? 'Lošije za tebe' : v > 0.03 ? 'Teško: treba ti njegova greška' : 'Izgubljeno uz njegovu tačnu igru';
+  const depthTxt = res.full ? `rešeno do kraja (${res.d} turna)` : `dubina ${res.d} turna${z.partial && PZ.running ? '; računam dublje' : ''}`;
+  const badge = res.full ? '<span class="pill" style="background:var(--ko1);color:#fff;padding:2px 8px;border-radius:10px">REŠENO DO KRAJA</span>'
+    : `<span class="pill" style="background:var(--warnbg, #b26b00);color:#fff;padding:2px 8px;border-radius:10px">PROCENA</span> <span class="small">${res.lo != null ? `tačna vrednost je između <b>${pctTxt(res.lo)}</b> i <b>${pctTxt(res.hi)}</b>: linije koje nisu odigrane do kraja još mogu da promene rezultat` : 'nije rešeno do kraja'}${PZ.running ? '' : '; pusti duže ili smanji poziciju'}</span>`;
   const desc = (side, a) => esc(S.describe(st, side, a));
-  const bestPractical = rows.slice().sort((a, b) => b.exp - a.exp)[0];
   $('pz-out').innerHTML = `<div class="panel" style="border-color:${(g != null ? g : v) >= 0.8 ? 'var(--ko1)' : v <= 0.2 ? 'var(--bad)' : 'var(--line)'}">
+    <div style="margin:0 0 6px">${badge}</div>
     <h2>${esc(verdict)}</h2>
     <p class="small" style="margin:0 0 4px">Protivnik u ovoj analizi (šteta zavisi od ovoga): ${(z.posSnap.mons || []).filter((e) => e.side === 'opp' && e.pos !== 'out').map((e) => `<b>${esc(e.set.species)}</b> ${esc(e.set.nature || '')} ${['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k) => (e.sp || {})[k] || 0).join('/')}`).join(' · ')} <span class="muted">(HP/Atk/Def/SpA/SpD/Spe; menja se u kartici Pokemona)</span></p>
     <p class="small muted" style="margin:0 0 8px">${z.size} · ${depthTxt} · ${(z.ms / 1000).toFixed(0)} s · ${res.sims || 0} simulacija</p>
@@ -246,20 +247,17 @@ function pzRender() {
       ${eqRep.length > 1 || eqMine.length > 1 ? '<div class="small muted">Više opcija = mešanje u istom turnu (procenti su koliko često), ne potezi u narednim turnovima.</div>' : ''}
       ${brTop ? `<div class="small" style="margin-top:4px">Ako sigurno igraš <b>${desc('me', mine[brTop.i])}</b>, njegov najbolji odgovor na to je <b>${desc('opp', theirs[brTop.j])}</b> → tvoja šansa ${pctTxt(brTop.v)}.</div>` : ''}
       <div class="small muted">Ravnoteža: kad on ne zna šta ćeš ti, ovo je njegova najbolja raspodela. Ako mora da pogađa (mešanje), tvoj ishod zavisi od njegovog izbora; zato gore stoji i siguran potez.</div></div>
-    ${bestPractical && safe && bestPractical.i !== safe.i && bestPractical.exp > safe.worst + 0.05 ? `<div class="small" style="margin-top:6px">Ako ne igra savršeno (navike iz Podešavanja): <b>${desc('me', mine[bestPractical.i])}</b> → ${pctTxt(bestPractical.exp)}</div>` : ''}
     ${ps ? optimalLineHtml(ps.line, PZ.turn || 1, '3) Sigurna linija: svaki turn tvoj siguran potez, on najbolji odgovor na njega', 'garantovano = tvoja šansa i kad on svaki turn pogodi šta igraš; ↳ = sreća koja menja šansu za više od 15 poena') : ''}
-    ${tr ? pzTreeHtml(z, tr, picker, desc) : ''}
     ${res.line ? `<details style="margin-top:6px"><summary class="small">5) Linija uz mešanje obe strane (svaki turn tvoj i njegov potez)</summary>${optimalLineHtml(res.line, PZ.turn || 1, 'Optimalna linija do kraja')}</details>` : ''}
-    <table style="margin-top:10px"><thead><tr><th>#</th><th>Tvoja opcija</th><th title="Najgori slučaj protiv svakog njegovog poteza ovaj turn">Garantovano</th><th title="Protiv njegove ravnotežne igre">vs najbolja igra</th><th title="Sa njegovim navikama">sa navikama</th></tr></thead>
-    <tbody>${rows.slice(0, 15).map((r, n) => `<tr><td>${n + 1}</td><td>${desc('me', mine[r.i])}</td><td class="dmg">${r.mm ? (r.mm.bound ? '≤ ' : '') + pctTxt(r.mm.worst) : '<span class="muted">–</span>'}</td><td class="small">${pctTxt(r.vsEq)}</td><td class="small">${pctTxt(r.exp)}</td></tr>`).join('')}</tbody></table>
+    <table style="margin-top:10px"><thead><tr><th>#</th><th>Tvoja opcija</th><th title="Najgori slučaj protiv svakog njegovog poteza ovaj turn">Garantovano</th><th title="Protiv njegove ravnotežne igre">vs najbolja igra</th></tr></thead>
+    <tbody>${rows.slice(0, 15).map((r, n) => `<tr><td>${n + 1}</td><td>${desc('me', mine[r.i])}</td><td class="dmg">${r.mm ? (r.mm.bound ? '≤ ' : '') + pctTxt(r.mm.worst) : '<span class="muted">–</span>'}</td><td class="small">${pctTxt(r.vsEq)}</td></tr>`).join('')}</tbody></table>
     <p class="small muted">"Garantovano" je izračunato za najjače kandidate (do 8); "≤" znači da je provera stala čim je bilo jasno da taj potez ne može da bude sigurniji od najboljeg. Pretraga: sve opcije obe strane na svakom turnu.</p>
     <div class="row" style="margin-top:8px"><button id="pz-saveres">Sačuvaj analizu trajno</button><span class="small muted" id="pz-saveres-msg">u bazu aplikacije, da je posle zajedno pogledamo</span></div>
     ${dgHtml('dg-pz')}</div>`;
-  pzTreeWire(z);
   $('pz-saveres').onclick = async () => {
     const msg = $('pz-saveres-msg');
     const lineTxt = (ls) => (ls || []).map((l) => (l.end ? { kraj: l.end } : l.cut ? { cut: true } : { ti: l.me, on: l.opp, sansa: l.value, garantovano: l.guar, log: l.log, mixTi: l.mixMe, mixOn: l.mixOpp, posle: l.after, sreca: l.luck }));
-    const doc = { when: new Date().toISOString(), label: z.posSnap.label || 'ručna pozicija', turn: z.posSnap.turn || 1, size: z.size, d: res.d, full: !!res.full, partial: !!z.partial, value: res.value, sec: Math.round(z.ms / 1000), sims: res.sims || 0, par: res.par || 0,
+    const doc = { when: new Date().toISOString(), label: z.posSnap.label || 'ručna pozicija', turn: z.posSnap.turn || 1, size: z.size, d: res.d, full: !!res.full, lo: res.lo ?? null, hi: res.hi ?? null, partial: !!z.partial, value: res.value, sec: Math.round(z.ms / 1000), sims: res.sims || 0, par: res.par || 0,
       safe: safe ? { potez: S.describe(st, 'me', mine[safe.i]), garantovano: safe.worst, najgoriOdgovor: S.describe(st, 'opp', theirs[safe.worstJ]), protiv: safe.per.map(([j, x]) => [S.describe(st, 'opp', theirs[j]), x]) } : null,
       ravnotezaOn: eqRep.map((x) => [S.describe(st, 'opp', theirs[x.j]), x.w]),
       opcije: rows.slice(0, 15).map((r) => ({ potez: S.describe(st, 'me', mine[r.i]), garantovano: r.mm ? r.mm.worst : null, granica: !!(r.mm && r.mm.bound), vsRavnoteza: r.vsEq, saNavikama: r.exp })),
@@ -271,36 +269,7 @@ function pzRender() {
     if (db) { try { await db.doc('analyses/' + id).set(doc); msg.textContent = 'Sačuvano. Reci mi "pogledaj sačuvane analize".'; } catch (e) { msg.textContent = 'Sačuvano samo u ovom browseru.'; } }
     else msg.textContent = 'Sačuvano samo u ovom browseru.';
   };
-  dgWire('dg-pz', { where: 'pozicija', game: z.posSnap.label || 'ručna pozicija', turn: z.posSnap.turn || 1, side: 'me', solverBest: safe ? S.describe(st, 'me', mine[safe.i]) : S.describe(st, 'me', mine[rows[0].i]), solverVal: `${safe ? 'garantovano ' + pctTxt(safe.worst) + ' · ' : ''}ravnoteža ${pctTxt(v)} · dubina ${res.d}`, position: z.posSnap });
-}
-// Tree: my best move against his 2-3 likely replies; each reply followed for 3 turns. He can be "read" by hand.
-function pzTreeHtml(z, tr, picker, desc) {
-  const { mine, theirs } = z;
-  const picked = tr.replies.some((x) => x.picked);
-  const chosen = new Set(tr.replies.map((x) => x.j));
-  return `<div class="card" style="margin-top:8px"><b>4) Stablo: ${desc('me', mine[tr.i])}</b> <span class="small muted">najbolji potez protiv ${picked ? 'odgovora koje si ti izabrao' : 'njegovih najverovatnijih odgovora'}; očekivano ${pctTxt(tr.ev)}</span>
-    <table class="small"><thead><tr><th>Njegov odgovor</th><th>${picked ? 'Težina' : 'Verovatnoća'}</th><th>Tvoja šansa posle</th></tr></thead><tbody>${tr.replies.map((x) => `<tr><td>${desc('opp', theirs[x.j])}</td><td class="num">${Math.round(x.w * 100)}%</td><td class="num">${pctTxt(x.v)}</td></tr>`).join('')}</tbody></table>
-    ${tr.replies.map((x, n) => `<details${n === 0 ? ' open' : ''} style="margin-top:4px"><summary class="small"><b>Ako on igra ${desc('opp', theirs[x.j])}</b> (${Math.round(x.w * 100)}%) → ${pctTxt(x.v)}</summary>${optimalLineHtml(x.line, PZ.turn || 1, 'Grana', 'T1 tvoj potez i ovaj njegov odgovor, dalje tvoj najbolji potez protiv njegovih verovatnih i njegov najverovatniji; ↳ = sreća koja menja šansu za više od 15 poena')}</details>`).join('')}
-    <details style="margin-top:6px"><summary class="small">Izaberi sam njegove odgovore ("mislim da će ovo")</summary>
-      <div class="small">${picker.map((x) => `<label style="display:block"><input type="checkbox" data-pzrep="${x.j}"${chosen.has(x.j) ? ' checked' : ''}> ${desc('opp', theirs[x.j])} <span class="muted">(model ${Math.round(x.p * 100)}%)</span></label>`).join('')}</div>
-      <div class="row small" style="margin-top:4px"><button id="pz-tree-go">Preračunaj stablo</button><button id="pz-tree-reset">Vrati predlog engine-a</button><span class="muted" id="pz-tree-msg">1–3 odgovora; tvoj izbor ima jednaku težinu</span></div></details></div>`;
-}
-function pzTreeWire(z) {
-  const go = $('pz-tree-go'); if (!go) return;
-  const run = async (replies) => {
-    const msg = $('pz-tree-msg');
-    if (replies && (replies.length < 1 || replies.length > 3)) { msg.textContent = 'Izaberi 1–3 odgovora.'; return; }
-    go.disabled = true; msg.textContent = 'Računam stablo…';
-    const ctx = pzCtx(z.st, z.cfg, z.dmg, z.blend);
-    try {
-      const r = await planTreeRun(z.st, z.mine, z.theirs, ctx, z.res, replies, z.reg, 30000);
-      if (r && r.tree) { z.res.plan = { ...(z.res.plan || {}), tree: r.tree }; pzSaveRes(z); pzRender(); return; }
-      msg.textContent = 'Nije uspelo.';
-    } catch (e) { msg.textContent = 'Greška: ' + (e.message || e); }
-    go.disabled = false;
-  };
-  go.onclick = () => run([...document.querySelectorAll('[data-pzrep]')].filter((x) => x.checked).map((x) => +x.dataset.pzrep));
-  $('pz-tree-reset').onclick = () => run(null);
+  dgWire('dg-pz', { where: 'pozicija', game: z.posSnap.label || 'ručna pozicija', turn: z.posSnap.turn || 1, side: 'me', solverBest: safe ? S.describe(st, 'me', mine[safe.i]) : S.describe(st, 'me', mine[rows[0].i]), solverVal: `${safe ? 'garantovano ' + pctTxt(safe.worst) + ' · ' : ''}ravnoteža ${pctTxt(v)} · ${res.full ? 'rešeno' : 'procena, dubina ' + res.d}`, position: z.posSnap });
 }
 function wirePosition() {
   const ed = $('pz-edit');
