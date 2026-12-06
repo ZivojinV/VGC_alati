@@ -89,7 +89,7 @@ self.onmessage = async (e) => {
       const dmg = makeDmg(m.reg);
       let last = 0;
       const onProgress = (d, a, n, phase) => { const t = Date.now(); if (t - last > 150 || a === n) { last = t; self.postMessage({ type: 'progress', id: m.id, d, a, n, phase }); } };
-      const ser = (r) => (r ? { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, lo: r.lo, hi: r.hi, err: r.err, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, plan: r.plan || null, worker: true, par: r.par || 0 } : null);
+      const ser = (r) => (r ? { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, lo: r.lo, hi: r.hi, err: r.err, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, maximinPartial: !!r.maximinPartial, plan: r.plan || null, worker: true, par: r.par || 0 } : null);
       const xo = m.xopts || {};
       const opts = { maximin: !!xo.maximin, untilFull: !!xo.untilFull, line: xo.line !== false };
       // partial results during a parallel run are posted the same way

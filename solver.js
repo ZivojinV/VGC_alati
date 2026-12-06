@@ -1548,30 +1548,40 @@ const S = (() => {
         const candRows = [...new Set([...eqR, ...byEq.slice(0, 6), ...mm])].slice(0, opts.maximinRows || 8);
         const out = [];
         let gBest = -Infinity;
-        for (const i of candRows) {
-          // his replies in order of how bad they look for me (cheap 1-turn estimate): the worst usually comes first,
-          // so a move that can't beat the best guarantee found so far is dropped after a few replies (alpha-beta)
-          const ord = theirs.map((oj, j) => [j, evalCell(st, mine[i], oj, ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0)]).sort((a, b) => a[1] - b[1]).map(([j]) => j);
-          const per = [];
-          let worst = Infinity, cutoff = false;
-          for (const j of ord) {
-            const v = res.cell(i, j); per.push([j, v]); if (v < worst) worst = v;
-            if (worst < gBest - SAFE_TIE) { cutoff = true; break; }
-            if (ctx.cut) break;
+        const runRows = (list) => {
+          for (const i of list) {
+            // his replies in order of how bad they look for me (cheap 1-turn estimate): the worst usually comes first,
+            // so a move that can't beat the best guarantee found so far is dropped after a few replies (alpha-beta)
+            const ord = theirs.map((oj, j) => [j, evalCell(st, mine[i], oj, ctx.dmg, ctx.W, ctx.keys, ctx.base, 1, 0)]).sort((a, b) => a[1] - b[1]).map(([j]) => j);
+            const per = [];
+            let worst = Infinity, cutoff = false;
+            for (const j of ord) {
+              const v = res.cell(i, j); per.push([j, v]); if (v < worst) worst = v;
+              if (worst < gBest - SAFE_TIE) { cutoff = true; break; }
+              if (ctx.cut) return false;
+            }
+            per.sort((a, b) => a[1] - b[1]);
+            let wLo = Infinity, wHi = Infinity;
+            for (const [j] of per) { const b = res.cellB(i, j); if (b[0] < wLo) wLo = b[0]; if (b[1] < wHi) wHi = b[1]; }
+            out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff, lo: wLo, hi: wHi });
+            if (!cutoff && worst > gBest) gBest = worst;
+            if (onProgress) onProgress(d, out.length, candRows.length, 'maximin');
           }
-          if (ctx.cut) break;
-          per.sort((a, b) => a[1] - b[1]);
-          let wLo = Infinity, wHi = Infinity;
-          for (const [j] of per) { const b = res.cellB(i, j); if (b[0] < wLo) wLo = b[0]; if (b[1] < wHi) wHi = b[1]; }
-          out.push({ i, worst: per[0][1], worstJ: per[0][0], per: per.slice(0, 12), bound: cutoff, lo: wLo, hi: wHi });
-          if (!cutoff && worst > gBest) gBest = worst;
-          if (onProgress) onProgress(d, out.length, candRows.length, 'maximin');
-        }
-        if (ctx.cut) break;
-        cand.maximin = out.sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
-        // the safe move's guarantee must be settled too
-        const sf = cand.maximin.find((m) => !m.bound);
-        if (sf && ctx.open) { cand.err = Math.max(cand.err, sf.hi - sf.lo); cand.full = cand.err <= tol; if (opts.untilFull) cand.solved = cand.full; }
+          return true;
+        };
+        const settle = () => {
+          cand.maximin = out.slice().sort((a, b) => b.worst - a.worst || (a.bound ? 1 : 0) - (b.bound ? 1 : 0));
+          // the safe move's guarantee must be settled too
+          const sf = cand.maximin.find((m) => !m.bound);
+          cand.err = Math.max(cand.err0, sf && ctx.open ? sf.hi - sf.lo : 0); cand.full = cand.err <= tol; if (opts.untilFull) cand.solved = cand.full;
+        };
+        cand.err0 = cand.err;
+        // while the root is not solved, only the 2 strongest candidates are checked (a deeper search follows anyway);
+        // all candidates once the root is solved — a time-out there keeps the 2-candidate result
+        const quick = opts.untilFull && cand.err0 > tol && !opts.allMaximin;
+        if (!runRows(quick ? candRows.slice(0, 2) : candRows)) break;
+        settle();
+        if (quick) cand.maximinPartial = candRows.length > 2;
       }
       best = cand;
       if (opts && opts.onDepth) { if (!opts.noLines) addLines(best, opts.linePerDepthMs || 8000); opts.onDepth(best); }

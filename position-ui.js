@@ -120,7 +120,7 @@ function pzRestore() { try { const o = JSON.parse(store.get('pz', 'null')); if (
 function pzSaveRes(z) {
   try {
     const r = z.res;
-    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, lo: r.lo, hi: r.hi, err: r.err, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, plan: r.plan || null, par: r.par || 0 } }));
+    store.set('pz-res', JSON.stringify({ pos: z.posSnap, size: z.size, ms: z.ms, partial: !!z.partial, res: { d: r.d, rows: [...r.rows], cols: r.cols, eqY: r.eqY, eqX: r.eqX || null, value: r.value, lo: r.lo, hi: r.hi, err: r.err, solved: r.solved, full: r.full, sims: r.sims, line: r.line || null, lineFrom: r.lineFrom, maximin: r.maximin || null, maximinPartial: !!r.maximinPartial, plan: r.plan || null, par: r.par || 0 } }));
   } catch { /* storage full: keep going */ }
 }
 function pzLoadRes() {
@@ -251,7 +251,7 @@ function pzRender() {
     ${res.line ? `<details style="margin-top:6px"><summary class="small">5) Linija uz mešanje obe strane (svaki turn tvoj i njegov potez)</summary>${optimalLineHtml(res.line, PZ.turn || 1, 'Optimalna linija do kraja')}</details>` : ''}
     <table style="margin-top:10px"><thead><tr><th>#</th><th>Tvoja opcija</th><th title="Najgori slučaj protiv svakog njegovog poteza ovaj turn">Garantovano</th><th title="Protiv njegove ravnotežne igre">vs najbolja igra</th></tr></thead>
     <tbody>${rows.slice(0, 15).map((r, n) => `<tr><td>${n + 1}</td><td>${desc('me', mine[r.i])}</td><td class="dmg">${r.mm ? (r.mm.bound ? '≤ ' : '') + pctTxt(r.mm.worst) : '<span class="muted">–</span>'}</td><td class="small">${pctTxt(r.vsEq)}</td></tr>`).join('')}</tbody></table>
-    <p class="small muted">"Garantovano" je izračunato za najjače kandidate (do 8); "≤" znači da je provera stala čim je bilo jasno da taj potez ne može da bude sigurniji od najboljeg. Pretraga: sve opcije obe strane na svakom turnu.</p>
+    <p class="small muted">"Garantovano" je izračunato za najjače kandidate (${res.maximinPartial ? "dok pozicija nije rešena: 2 najjača; kad se reši: do 8" : "do 8"}); "≤" znači da je provera stala čim je bilo jasno da taj potez ne može da bude sigurniji od najboljeg. Pretraga: sve opcije obe strane na svakom turnu.</p>
     <div class="row" style="margin-top:8px"><button id="pz-saveres">Sačuvaj analizu trajno</button><span class="small muted" id="pz-saveres-msg">u bazu aplikacije, da je posle zajedno pogledamo</span></div>
     ${dgHtml('dg-pz')}</div>`;
   $('pz-saveres').onclick = async () => {
