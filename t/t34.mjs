@@ -17,7 +17,7 @@ await page.waitForTimeout(500);
 await page.selectOption('#ta-turn', '4'); await page.click('#ta-go');
 await page.waitForFunction(() => document.querySelector('#ta-out table'), null, { timeout: 60000 });
 console.log((await page.textContent('#ta-out')).replace(/\s+/g, ' ').match(/Protivnički spread:[^·]*?(?=Isti speed|Speed|$)/)?.[0]?.slice(0, 600));
-await page.goto('http://app/#pozicija'); await page.waitForTimeout(300);
+await page.goto('http://app/#endgame'); await page.waitForTimeout(300);
 await page.selectOption('#pz-fromturn', '4'); await page.click('#pz-load'); await page.waitForTimeout(300);
 console.log((await page.textContent('#pz-edit')).replace(/\s+/g, ' ').match(/(Kingambit|Incineroar|Garchomp)[^%]{0,140}/g));
 console.log('SPI', await page.evaluate(() => JSON.stringify((VGCT.lastReplay.SPI||[]).map((r) => [VGCT.lastReplay.rp.mons[r.infer.mon].species, r.infer.ok[0], r.infer.ok[r.infer.ok.length-1], r.n])))); console.log('inferred', await page.evaluate(() => JSON.stringify(VGCT.inferSpreads([...VGCT.lastReplay.D, ...VGCT.lastReplay.SPI])))); console.log('dbg2', await page.evaluate(() => JSON.stringify(VGCT.dbgSpeed(VGCT.lastReplay.rp, VGCT.lastReplay.me)))); console.log('dbg', await page.evaluate(() => { const rp = VGCT.lastReplay.rp; const me = VGCT.lastReplay.me; const out = []; for (const tn of rp.turns) { const mv = tn.events.filter((e) => e.t === 'move' && !e.from); out.push(tn.n + ':' + mv.map((e) => e.side + '/' + e.species + '/' + e.move).join(',')); } return me + ' ' + out.join(' | '); })); console.log('ERR', errs); await b.close();

@@ -8,7 +8,7 @@ await page.route('**/*', (r) => { const u = r.request().url();
   if (u.includes('@pkmn/dex')) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync('stub/dex.js', 'utf8') });
   if (u.startsWith('http://app/')) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync('dist/index.html', 'utf8') });
   return r.abort(); });
-await page.goto('http://app/#pozicija');
+await page.goto('http://app/#endgame');
 await page.waitForTimeout(8000);
 console.log('status:', await page.textContent('#status'));
 console.log('errors:', errs);

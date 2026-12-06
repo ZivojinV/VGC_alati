@@ -329,6 +329,6 @@ function alertSmall(t) { $('pz-out').innerHTML = `<div class="panel"><p class="s
 // open a replay position in the editor (from turn analysis / trainer)
 function pzOpenFrom(rp, N, pSide) {
   const err = pzFromReplay(rp, N, pSide);
-  location.hash = '#pozicija';
+  location.hash = '#endgame';
   if (err) alertSmall(err); else { $('pz-out').innerHTML = ''; renderPosition(); }
 }

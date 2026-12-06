@@ -11,7 +11,7 @@ await page.route('**/*', (r) => { const u = r.request().url();
   return r.abort(); });
 await page.goto('http://app/#endgame');
 await page.waitForFunction(() => document.getElementById('status').textContent.includes('spreman'));
-const navOk = /Endgame kalkulator/.test(await page.textContent('#nav')) && await page.isVisible('#v-pozicija');
+const navOk = /Endgame kalkulator/.test(await page.textContent('#nav')) && await page.isVisible('#v-endgame');
 await page.click('#pz-blank'); await page.waitForTimeout(200);
 await page.click('[data-add="me"]'); await page.click('[data-add="me"]'); await page.click('[data-add="opp"]'); await page.click('[data-add="opp"]'); await page.waitForTimeout(300);
 for (const [k, v] of [[0, '40'], [2, '35']]) { const hp = await page.$$('#pz-edit input[data-f="hp"]'); await hp[k].fill(v); await hp[k].dispatchEvent('change'); await page.waitForTimeout(200); }

@@ -279,7 +279,7 @@ function renderSolve() {
     <div class="row" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
       <b class="small">Gledaj unapred:</b>
       <select id="ta-depth"><option value="2">2 turna</option><option value="3">3 turna</option>${endgameOk(st) ? '<option value="end">endgame do kraja</option>' : ''}</select>
-      <button class="primary" id="ta-deepgo">Pretraži</button><button id="ta-edit" title="Otvori ovu poziciju u tabu Pozicija i menjaj je">Uredi poziciju</button>
+      <button class="primary" id="ta-deepgo">Pretraži</button><button id="ta-edit" title="Otvori ovu poziciju u Endgame kalkulatoru i menjaj je">Uredi poziciju</button>
       <span class="small muted">Računa tvojih i njegovih ${'12'} najboljih opcija iz ovog turna, pa u svakom sledećem turnu najverovatnije odgovore obe strane (selektivna pretraga kao šahovski engine). 2 turna: sekunde; 3 turna: do minut.</span>
     </div>
     <div id="ta-deep"></div>

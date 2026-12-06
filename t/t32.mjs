@@ -14,7 +14,7 @@ await page.waitForFunction(() => document.getElementById('status').textContent.i
 await page.fill('#r-nick', 'zileu');
 await page.setInputFiles('#r-file', '/mnt/user-data/uploads/Downloads/Gen9ChampionsVGC2026RegMCBo3-2026-11-26-lawrence123-zileu.html');
 await page.waitForTimeout(500);
-await page.goto('http://app/#pozicija'); await page.waitForTimeout(300);
+await page.goto('http://app/#endgame'); await page.waitForTimeout(300);
 await page.selectOption('#pz-fromturn', T); await page.click('#pz-load'); await page.waitForTimeout(300);
 await page.click('#pz-go');
 const t0 = Date.now(); let last = '';

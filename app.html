@@ -92,7 +92,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
   <div class="row" style="gap:6px"><label class="small">Regulacija <select id="g-reg"></select></label><label class="small">Tim <select id="g-team"></select></label></div>
   <nav id="nav">
     <a href="#batch">Batch calc</a><a href="#matchup">Matchup (OTS)</a><a href="#brzina">Brzina</a>
-    <a href="#tim">Moj tim</a><a href="#tester">Tester tima</a><a href="#meta">Meta setovi</a><a href="#replay">Replay</a><a href="#partije">Partije</a><a href="#pozicija">Endgame kalkulator</a><a href="#trening">Endgame trening</a><a href="#dril">Dril</a><a href="#planovi">Planovi</a><a href="#info">Info</a>
+    <a href="#tim">Moj tim</a><a href="#tester">Tester tima</a><a href="#meta">Meta setovi</a><a href="#replay">Replay</a><a href="#partije">Partije</a><a href="#endgame">Endgame kalkulator</a><a href="#trening">Endgame trening</a><a href="#dril">Dril</a><a href="#planovi">Planovi</a><a href="#info">Info</a>
   </nav>
   <div id="status">Učitavam calc engine…</div>
 </header>
@@ -237,7 +237,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
     <div id="tt-out"></div>
   </section>
 
-  <section class="view" id="v-pozicija">
+  <section class="view" id="v-endgame">
     <div class="panel">
       <h2>Endgame kalkulator</h2>
       <p class="small muted" style="margin:0 0 6px">Endgame: pozicija koja može da se reši do kraja partije (obično 2v2, 3v2, 3v3 sa malo HP-a). Postavi je iz replay-a ili od nule (ko je na terenu i pozadi, HP, boostovi, status, Mega, itemi, teren). Računar traži najbolju igru obe strane (sve opcije, svaki turn): šansu za pobedu, tvoj siguran potez, njegov najbolji odgovor i celu liniju do kraja. <b>REŠENO DO KRAJA</b> znači da nijedna nedoigrana linija više ne može da promeni rezultat; inače piše <b>PROCENA</b> sa rasponom u kom je tačna vrednost.</p>
@@ -283,7 +283,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
             <li><b>Tri kolone partija:</b> kvadratić = leadovao ga je, kružić = doneo ga je. Za tvoje izbore ne treba ništa: znaš ih.</li>
             <li><b>Šteta, leva polovina</b> (pun kružić): šta je on uradio tebi, npr. "RSlide → TTar 38". <b>Desna polovina</b> (prazan kružić): šta si ti uradio njemu, npr. "HHP 62". Dovoljni su okrugli procenti.</li>
             <li><b>Tri okvira dole</b> (jedan po partiji): ključni turn ili njegova navika (npr. "T1 Protect + switch", "duplira Indeedee"). <b>Dva reda kockica</b> desno: brojač turnova za Trick Room / Tailwind / teren / vreme; u prvu kockicu upiši šta je (npr. "TR"), pa štikliraj svaki turn.</li>
-            <li><b>Između rundi</b> (1–2 min): brojeve prepiši u aplikaciju (Replay / Pozicija), a zaključak zapamti (npr. "njegov Kingambit je bulky").</li>
+            <li><b>Između rundi</b> (1–2 min): brojeve prepiši u aplikaciju (Replay / Endgame kalkulator), a zaključak zapamti (npr. "njegov Kingambit je bulky").</li>
           </ul>
           <div class="row"><label>Listova <input type="number" id="ns-copies" value="6" min="1" max="20" style="width:64px"></label><button class="primary" id="ns-print">Preuzmi za štampu</button><span class="small muted" id="ns-msg"></span></div>
         </div>
@@ -777,8 +777,8 @@ function loadMeta() { meta = L.parseSets($('x-input').value).map(resolveSet); lo
 function renderAll() { renderBatch(); renderSpeed(); renderTeam(); renderMeta(); renderInfo(); if (opp.length || $('m-input').value.trim()) renderMatchup(); if ($('r-input').value.trim()) renderReplay(); }
 
 function route() {
-  const v0 = (location.hash || "#batch").slice(1), v = v0 === "endgame" ? "pozicija" : v0;
-  const ok = ['batch', 'matchup', 'brzina', 'tim', 'meta', 'replay', 'trening', 'planovi', 'info', 'tester', 'partije', 'pozicija', 'dril'].includes(v) ? v : 'batch';
+  const v0 = (location.hash || "#batch").slice(1), v = v0 === "pozicija" ? "endgame" : v0;
+  const ok = ['batch', 'matchup', 'brzina', 'tim', 'meta', 'replay', 'trening', 'planovi', 'info', 'tester', 'partije', 'endgame', 'dril'].includes(v) ? v : 'batch';
   document.querySelectorAll('section.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + ok));
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + ok));
   $('conds').style.display = ['batch', 'matchup', 'brzina', 'tester'].includes(ok) ? '' : 'none';
@@ -786,7 +786,7 @@ function route() {
   try {
     if (ok === 'tester' && ready) renderTester();
     if (ok === 'partije' && typeof renderLibrary === 'function') renderLibrary();
-    if (ok === 'pozicija' && ready && typeof renderPosition === 'function') renderPosition();
+    if (ok === 'endgame' && ready && typeof renderPosition === 'function') renderPosition();
     if (ok === 'dril' && typeof renderDrill === 'function') renderDrill();
   } catch (e) { console.error('view', ok, e); }
 }
