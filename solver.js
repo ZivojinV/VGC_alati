@@ -43,10 +43,11 @@ const S = (() => {
   const CHOICE = ['Choice Scarf', 'Choice Band', 'Choice Specs'];
   const choiceItem = (m) => !m.itemGone && !m.mega && CHOICE.includes(m.item);
   const other = (s) => (s === 'me' ? 'opp' : 'me');
-  // Fast state copy: mons' moves/types/megaForm are never mutated, so they are shared.
+  // Fast state copy: mons' moves/types/megaForm are never mutated, so they are shared; so are fainted Pokemon
+  // (nothing changes a Pokemon once it has fainted; checked by t/share-fainted.mjs).
   const clone = (st) => {
     const mons = {};
-    for (const k in st.mons) { const m = st.mons[k]; mons[k] = { ...m, boosts: { ...m.boosts } }; }
+    for (const k in st.mons) { const m = st.mons[k]; mons[k] = m.hp > 0 ? { ...m, boosts: { ...m.boosts } } : m; }
     return { ...st, sides: { me: { ...st.sides.me }, opp: { ...st.sides.opp } }, active: { me: [...st.active.me], opp: [...st.active.opp] }, bench: { me: [...st.bench.me], opp: [...st.bench.opp] }, mons };
   };
 
@@ -1168,7 +1169,7 @@ const S = (() => {
   }
   // Memory caps for the tables (long Pozicija runs used to grow them until the browser tab ran out of memory
   // and crashed). Clearing a table only costs recomputation, never correctness.
-  const MEMCAP = { memo: 250000, roll: 150000, supp: 100000 };
+  const MEMCAP = { memo: 250000, roll: 150000, supp: 100000, trans: 60000 };
   const NOMISS = new Set();
   function rollMiss(st, myJ, oppJ) {
     let miss = null;
@@ -1184,7 +1185,7 @@ const S = (() => {
       // >= 50%) and every chance event takes its likelier side (simulate's default without a tape)
       const myJ = greedyJoint(st, 'me', ctx), oppJ = greedyJoint(st, 'opp', ctx);
       const miss = rollMiss(st, myJ, oppJ);
-      st = simulate(st, myJ, oppJ, ctx.dmg, miss, false, null).st;
+      st = simulate(st, myJ, oppJ, ctx.dmg, miss, false, null).st; ctx.rsims = (ctx.rsims || 0) + 1;
       const t = terminal(st);
       if (t !== null) { v = t > 0 ? 1 : t < 0 ? 0 : 0.5; break; }
       const rm = replOptions(st, 'me'), ro = replOptions(st, 'opp');
@@ -1252,11 +1253,21 @@ const S = (() => {
     if (t !== null) { const v = termVal(st, t, ctx); ctx.lo = ctx.hi = v; return v; }
     if (depth <= 0 || (ctx.deadline && Date.now() > ctx.deadline)) { if (depth > 0) ctx.cut = true; ctx.open = true; ctx.lo = OPEN_LO; ctx.hi = OPEN_HI; if (ctx.onOpen) ctx.onOpen(st); return leafVal(st, ctx); }
     let mk = null, sk = null;
-    if (ctx.memo) { sk = stateKey(st); mk = (ctx.exact ? 'x' : '') + depth + '#' + sk; const hit = ctx.memo.get(mk); if (hit !== undefined) { ctx.hits = (ctx.hits || 0) + 1; if (hit.open) ctx.open = true; ctx.lo = hit.lo; ctx.hi = hit.hi; return hit.v; } }
+    if (ctx.memo) {
+      sk = stateKey(st); mk = (ctx.exact ? 'x' : '') + depth + '#' + sk;
+      let hit = ctx.memo.get(mk);
+      // solved exactly at some other depth: the same at this one
+      if (hit === undefined && ctx.exact) hit = ctx.memo.get('c#' + sk);
+      if (hit !== undefined) { ctx.hits = (ctx.hits || 0) + 1; if (hit.open) ctx.open = true; ctx.lo = hit.lo; ctx.hi = hit.hi; return hit.v; }
+    }
     const openBefore = ctx.open; ctx.open = false;
     const v = ctx.exact ? nodeValueExactInner(st, depth, ctx, sk) : nodeValueInner(st, depth, ctx);
     if (!ctx.open) ctx.lo = ctx.hi = v;
-    if (mk) { if (ctx.memo.size >= MEMCAP.memo * (ctx.capScale || 1)) ctx.memo.clear(); ctx.memo.set(mk, { v, open: ctx.open, lo: ctx.lo, hi: ctx.hi }); }
+    if (mk) {
+      if (ctx.memo.size >= MEMCAP.memo * (ctx.capScale || 1)) ctx.memo.clear();
+      const e = { v, open: ctx.open, lo: ctx.lo, hi: ctx.hi };
+      ctx.memo.set(ctx.exact && !ctx.open && !ctx.cut ? 'c#' + sk : mk, e);
+    }
     ctx.open = ctx.open || openBefore;
     return v;
   }
@@ -1385,9 +1396,9 @@ const S = (() => {
   function exactCell(st, myJ, oppJ, depth, ctx) {
     return sumOuts(outcomes(st, myJ, oppJ, ctx.dmg, ctx.Dinner == null ? 1 : ctx.Dinner, ctx, ctx.Einner || 0), depth - 1, ctx);
   }
-  function doubleOracle(st, mj, oj, cellFn, ctx, init, brKarg) {
+  function doubleOracle(st, mj, oj, cellFn, ctx, init, brKarg, sk) {
     const cache = new Map(), bnd = new Map();
-    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { ctx.lo = ctx.hi = undefined; v = cellFn(i, j, outsOf); cache.set(k, v); bnd.set(k, [ctx.lo === undefined ? v : ctx.lo, ctx.hi === undefined ? v : ctx.hi]); } return v; };
+    const cell = (i, j) => { const k = i * 4096 + j; let v = cache.get(k); if (v === undefined) { ctx.cells = (ctx.cells || 0) + 1; ctx.lo = ctx.hi = undefined; v = cellFn(i, j, outsOf); cache.set(k, v); bnd.set(k, [ctx.lo === undefined ? v : ctx.lo, ctx.hi === undefined ? v : ctx.hi]); } return v; };
     const cellB = (i, j) => { cell(i, j); return bnd.get(i * 4096 + j); };
     let R = init.R.slice(), C = init.C.slice();
     let sol = null;
@@ -1400,8 +1411,21 @@ const S = (() => {
     // ordering only: one turn + the static evaluation (no rollout), cheap
     // one-turn outcomes of a cell, shared by the ordering estimate and (inner nodes) the exact cell value
     const oc = new Map();
-    const outsOf = (i, j) => { const k = i * 4096 + j; let v = oc.get(k); if (v === undefined) { v = outcomes(st, mj[i], oj[j], ctx.dmg, 1, ctx, 0); oc.set(k, v); } return v; };
-    const q = (i, j) => { const k = i * 4096 + j; let v = quick.get(k); if (v === undefined) { v = 0; for (const o of outsOf(i, j)) { const t = terminal(o.st); v += o.p * (t !== null ? termVal(o.st, t, ctx) : ctx.win ? winLeaf(o.st, ctx) : score(o.st, ctx.W, ctx.keys) - ctx.base); } quick.set(k, v); } return v; };
+    // the same position and options always give the same outcomes: kept across depths in ctx.trans (if any)
+    const tr = sk && ctx.trans ? ctx.trans : null;
+    const outsOf = (i, j) => {
+      const k = i * 4096 + j; let v = oc.get(k);
+      if (v === undefined) {
+        const tk = tr ? sk + '#' + k : null;
+        v = tr ? tr.get(tk) : undefined;
+        if (v === undefined) { v = outcomes(st, mj[i], oj[j], ctx.dmg, 1, ctx, 0); if (tr) { if (tr.size >= MEMCAP.trans * (ctx.capScale || 1)) tr.clear(); tr.set(tk, v); } }
+        oc.set(k, v);
+      }
+      return v;
+    };
+    // ordering estimate: the outcomes if already computed, otherwise ONE simulation (the likely course of the turn)
+    const qOne = (st1) => { const t = terminal(st1); return t !== null ? termVal(st1, t, ctx) : ctx.win ? winLeaf(st1, ctx) : score(st1, ctx.W, ctx.keys) - ctx.base; };
+    const q = (i, j) => { const k = i * 4096 + j; let v = quick.get(k); if (v === undefined) { const outs = oc.get(k); if (outs || ctx.qOne === false) { v = 0; for (const o of outs || outsOf(i, j)) v += o.p * qOne(o.st); } else { v = qOne(simulate(st, mj[i], oj[j], ctx.dmg, rollMiss(st, mj[i], oj[j]), false, null).st); ctx.qsims = (ctx.qsims || 0) + 1; } quick.set(k, v); } return v; };
     for (let round = 0; round < 40; round++) {
       if (ctx.deadline && Date.now() > ctx.deadline) { ctx.cut = true; break; }
       const A = R.map((i) => C.map((j) => cell(i, j)));
@@ -1458,7 +1482,7 @@ const S = (() => {
     const res = doubleOracle(st, mj, oj, (i, j, outsOf) => {
       if (!shared) return exactCell(st, mj[i], oj[j], depth, ctx);
       return sumOuts(outsOf(i, j), depth - 1, ctx);
-    }, ctx, init, leaf ? 'leaf' : ctx.brK);
+    }, ctx, init, leaf ? 'leaf' : ctx.brK, sk);
     if (sk && ctx.supp && res.sol && ctx.supp.size >= MEMCAP.supp * (ctx.capScale || 1)) ctx.supp.clear();
     if (sk && ctx.supp && res.sol) ctx.supp.set(sk, { R: res.R.filter((_, k) => res.sol.x[k] > 1e-6), C: res.C.filter((_, k) => res.sol.y[k] > 1e-6) });
     ctx.doNodes = (ctx.doNodes || 0) + 1; ctx.doRows = (ctx.doRows || 0) + res.R.length + res.C.length;
@@ -1482,12 +1506,12 @@ const S = (() => {
   const ENDGAME_TOL = 0.001;
   function endgameExact(st, mine, theirs, baseCtx, budgetMs, onProgress, must, allRows, opts) {
     const deadline = Date.now() + budgetMs;
-    const memo = new Map(), supp = new Map(), rollMemo = new Map();
+    const memo = new Map(), supp = new Map(), rollMemo = new Map(), trans = new Map();
     let best = null, prev = null;
     must = must || {};
     const mm = (must.mine || []).filter((i) => i >= 0), mo = (must.opp || []).filter((j) => j >= 0);
     for (let d = 1; d <= 14; d++) {
-      const ctx = { ...baseCtx, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner };
+      const ctx = { ...baseCtx, exact: true, memo, supp, rollMemo, trans, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner };
       if (onProgress) { onProgress(d, 0, 1); ctx.onRoot = (n) => onProgress(d, n, 0, 'root'); }
       const res = solveRootExact(st, mine, theirs, d, ctx, { mine: mm, opp: mo });
       ctx.onRoot = null;
@@ -1715,8 +1739,8 @@ const S = (() => {
   }
   // Worker side of the pool: one root cell / one principal line with this worker's own tables.
   function makeCellWorker(st, mine, theirs, baseCtx) {
-    const memo = new Map(), supp = new Map(), rollMemo = new Map();
-    const mk = (deadline) => ({ ...baseCtx, capScale: baseCtx.capScale || 0.3, exact: true, memo, supp, rollMemo, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner });
+    const memo = new Map(), supp = new Map(), rollMemo = new Map(), trans = new Map();
+    const mk = (deadline) => ({ ...baseCtx, capScale: baseCtx.capScale || 0.3, exact: true, memo, supp, rollMemo, trans, open: false, cut: false, nodes: 0, sims: 0, deadline, K0: 3, brK: 6, Dinner: baseCtx.Dinner == null ? 1 : baseCtx.Dinner });
     return {
       cell(i, j, d, deadline) {
         const ctx = mk(deadline);
