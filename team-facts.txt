@@ -6,6 +6,7 @@
 #   Potez: potez + boost (npr. Sucker Punch, +2 Atk)
 #   - varijanta: min-max      (procenat od punog HP-a; ~ na kraju znači procena)
 #   Beleška: slobodan tekst, prikazuje se posle odgovora
+#   Obavezno: da   (pitanje dolazi bar jednom svaki put kad otvoriš stranicu)
 # ili kao kartica:
 #   P: pitanje
 #   O: odgovor
@@ -43,3 +44,17 @@ Potez: Close Combat, +2 Atk
 - Whimsicott bez HP/Def SP: 78.1-91.9
 - Whimsicott 32 HP / 17 Def: 55.6-65.2
 Beleška: Moje pravilo: +2 Close Combat radi oko 70–90% Whimsicottu, pa ako Whimsicott nije na punom HP-u, verovatno ga ubija i u redu je birati ga umesto Brave Birda (bez recoila). Calc: protiv neinvestiranog 78.1–91.9%, protiv bulky supporta (32 HP / 17 Def) samo 55.6–65.2%. Brave Bird ga uvek OHKO-uje sa punog (180%+), ali meta Whimsicott nosi Focus Sash, pa ni on ne ubija sa punog HP-a. Upisano 8. dec 2026.
+
+## Rotom: Speed stat
+Obavezno: da
+P: Rotom forme (Wash, Heat, Frost, Fan, Mow): base Speed?
+O: 86. Obični Rotom: 91.
+P: Rotom-Wash (ili druga forma), max Speed: Timid, 32 SP?
+O: 151 (86 + 52 = 138, × 1.1). Neutralna nature 32 SP: 138.
+P: Rotom-Wash (ili druga forma) bez ulaganja: neutralna nature, 0 SP?
+O: 106 (86 + 20). Sa −Spe nature (npr. Sassy/Quiet), 0 SP: 95 (Trick Room).
+P: Choice Scarf Rotom forma, Timid 32 SP?
+O: 226 (151 × 1.5).
+P: Obični Rotom (base 91), max Speed: Timid, 32 SP?
+O: 157 (91 + 52 = 143, × 1.1). Neutralna 32 SP: 143; 0 SP: 111.
+Beleška: Champions Lv50: neinvestirano = base + 20, max = base + 52, +nature × 1.1, −nature × 0.9 (zaokruženo nadole). Upisano 9. dec 2026.

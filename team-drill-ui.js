@@ -25,6 +25,7 @@ function tdParse(text, src) {
     else if ((m = line.match(/^napada\s*:\s*(.+)$/i))) cur.atk = m[1];
     else if ((m = line.match(/^strana\s*:\s*(.+)$/i))) cur.iAttack = /ja\s+napadam|napadam/i.test(m[1]);
     else if ((m = line.match(/^potez\s*:\s*(.+)$/i))) cur.move = m[1];
+    else if ((m = line.match(/^obavezno\s*:\s*(.+)$/i))) cur.must = !/^ne\b/i.test(m[1]);
     else if ((m = line.match(/^[-•]\s*(.+?)\s*:\s*(\d+(?:[.,]\d+)?)\s*%?\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*%?\s*(~?)\s*$/))) {
       const a = +m[2].replace(',', '.'), b = +m[3].replace(',', '.');
       cur.vars.push({ label: m[1], short: m[1].replace(/\s*\(.*\)\s*$/, ''), min: Math.min(a, b), max: Math.max(a, b), approx: !!m[4] });
@@ -139,6 +140,10 @@ function tdNext() {
   const w = TD.facts.map((f) => 1 + Math.min(6, 2 * Object.entries(TD.stats.miss).filter(([k]) => k.startsWith(f.id + '|')).reduce((a, [, n]) => a + n, 0)));
   let r = Math.random() * w.reduce((a, b) => a + b, 0), f = TD.facts[TD.facts.length - 1];
   for (let k = 0; k < w.length; k++) { r -= w[k]; if (r <= 0) { f = TD.facts[k]; break; } }
+  // "Obavezno: da": asked at least once every time the page is opened, before the random picks
+  TD.mustDone = TD.mustDone || new Set();
+  const must = TD.facts.find((x) => x.must && !TD.mustDone.has(x.id));
+  if (must) { TD.mustDone.add(must.id); f = must; }
   let q = tdMake(f);
   for (let t = 0; t < 4 && q.text === TD.last; t++) q = tdMake(f);
   TD.last = q.text; TD.q = q; TD.done = false;
