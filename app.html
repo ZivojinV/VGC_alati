@@ -164,7 +164,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
   <section class="view" id="v-brzina">
     <div class="panel">
       <div class="row">
-        <label>Protivnici <select id="s-src"><option value="meta">Meta setovi</option><option value="ots">Poslednji OTS (Matchup)</option><option value="all">Svi legalni Pokemoni (sve nature + Scarf)</option></select></label>
+        <label>Protivnici <select id="s-src"><option value="all" selected>Svi legalni Pokemoni (sve nature + Scarf)</option><option value="meta">Meta setovi</option><option value="ots">Poslednji OTS (Matchup)</option></select></label>
         <span id="s-all-opts" class="row" style="gap:8px"><label>Sortiraj po <select id="s-sort"><option value="0">−Spe nature, 0 SP</option><option value="1">neutralna, 0 SP</option><option value="2">neutralna, 32 SP</option><option value="3" selected>Jolly/Timid, 32 SP</option><option value="4">Scarf + Jolly/Timid</option></select></label><input type="text" id="s-filter" placeholder="Traži Pokemona" style="width:150px"></span>
         <label><input type="checkbox" id="s-twme">Tailwind moja strana</label>
         <label><input type="checkbox" id="s-twop">Tailwind protivnik</label>
@@ -673,7 +673,6 @@ function loadSpeedExtra() { speedExtra = L.parseSets($('s-extra').value).map(res
 function renderSpeed() {
   if (!ready) return;
   const src = $('s-src').value;
-  store.set('s-src', src);
   $('s-all-opts').style.display = src === 'all' ? '' : 'none';
   if (src === 'all') { $('s-out').innerHTML = allSpeedTable(sOptsFromUI()); return; }
   const list = [...(src === 'ots' ? opp : meta), ...speedExtra.filter((i) => i.ok)];
@@ -929,7 +928,9 @@ function init() {
   dz.addEventListener('dragover', (e) => { e.preventDefault(); });
   dz.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) loadReplayFiles(e.dataTransfer.files); });
   $('r-side').addEventListener('change', renderReplay);
-  $('s-src').value = store.get('s-src', 'meta') === 'all' ? 'all' : $('s-src').value;
+  // default: every legal Pokemon; only a choice made in the menu is remembered (key s-src2; the old s-src was saved automatically)
+  $('s-src').value = ['all', 'meta', 'ots'].includes(store.get('s-src2', 'all')) ? store.get('s-src2', 'all') : 'all';
+  $('s-src').addEventListener('change', () => store.set('s-src2', $('s-src').value));
   $('s-all-opts').style.display = $('s-src').value === 'all' ? '' : 'none';
   document.querySelectorAll('#v-brzina input, #v-brzina select').forEach((el) => el.addEventListener('change', renderSpeed));
   let sFilterT = 0;
