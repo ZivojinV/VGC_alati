@@ -34,3 +34,12 @@ Brani: Heatran bez HP/Def SP (Heatran)
 Potez: Close Combat
 - +1 Atk, burn: 65.6-77
 Beleška: Burnovan Flamigo na +1 ne ubija Heatrana: 65.6–77%, i to protiv Heatrana bez ulaganja u HP i Def. Napad: Close Combat (upisano 8. dec 2026).
+
+## Flamigo +2 Close Combat na Whimsicotta
+Strana: ja napadam
+Napada: Flamigo
+Brani: Whimsicott (Whimsicott)
+Potez: Close Combat, +2 Atk
+- Whimsicott bez HP/Def SP: 78.1-91.9
+- Whimsicott 32 HP / 17 Def: 55.6-65.2
+Beleška: Moje pravilo: +2 Close Combat radi oko 70–90% Whimsicottu, pa ako Whimsicott nije na punom HP-u, verovatno ga ubija i u redu je birati ga umesto Brave Birda (bez recoila). Calc: protiv neinvestiranog 78.1–91.9%, protiv bulky supporta (32 HP / 17 Def) samo 55.6–65.2%. Brave Bird ga uvek OHKO-uje sa punog (180%+), ali meta Whimsicott nosi Focus Sash, pa ni on ne ubija sa punog HP-a. Upisano 8. dec 2026.
