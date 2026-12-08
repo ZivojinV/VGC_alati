@@ -33,4 +33,4 @@ Napada: Flamigo
 Brani: Heatran bez HP/Def SP (Heatran)
 Potez: Close Combat
 - +1 Atk, burn: 65.6-77
-Beleška: Burnovan Flamigo na +1 ne ubija Heatrana: 65.6–77%, i to protiv Heatrana bez ulaganja u HP i Def. Napad nije naveden; upisan Close Combat kao pretpostavka (upisano 8. dec 2026).
+Beleška: Burnovan Flamigo na +1 ne ubija Heatrana: 65.6–77%, i to protiv Heatrana bez ulaganja u HP i Def. Napad: Close Combat (upisano 8. dec 2026).
