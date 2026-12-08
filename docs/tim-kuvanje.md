@@ -89,18 +89,31 @@ Moji razlozi za Life Orb (posle računa):
 
 Pretpostavke računa: protivnici su imali "popularni" spread (napadači 32 u napadni stat + 32 Spe, bez HP-a; support 32 HP / 17 Def / 17 SpD). To nije najgori slučaj: protivnik sa više HP-a/Def-a prima manje.
 
-## Milotic (spread Josepha Ugartea) — cilj još nije jasan
+## Milotic (Leftovers, Calm, 30 HP / 11 Def / 5 SpA / 5 SpD / 15 Spe; Muddy Water, Icy Wind, Coil, Hypnosis) — cilj još nije jasan
 
-Spread je preuzet od Josepha Ugartea. Šta preživljava:
-- Solar Beam od Mega Charizarda Y.
-- Fizički napad posle Sitrus Berry leka.
-- Posle Coila (+1 Def) ume da preživi i Wood Hammer od Rillabooma (taj Rillaboom je bio pod Intimidate-om).
+Spread je preuzet od Josepha Ugartea. Statovi: HP 200, Def 110, SpA 125, SpD 165, Spe 116.
+
+Pažnja: Ugarteovo objašnjenje računa na **Sitrus Berry** ("fizički napad posle Sitrus leka"), a u timu je sada **Leftovers**. Ako je taj fizički benchmark bitan, treba ga proveriti posebno za Leftovers.
+
+Proveren račun (Lv50, Doubles; protivnici 32 u napad, bez HP-a):
+| Napad na Milotica | Šteta | Preživi? |
+|---|---|---|
+| Mega Charizard Y (Modest 32 SpA) Solar Beam u Suncu | 64–76% | uvek |
+| Rillaboom AV, −1 (Intimidate), Wood Hammer na +1 Milotica (Coil) | 69–82% | uvek |
+| Rillaboom LO, −1, Wood Hammer na +1 Milotica | 89.5–106.5% | ne uvek (37.5% OHKO) |
+| Rillaboom AV, Wood Hammer, bez boostova | 156–184% | ne |
+| Rillaboom AV, Grassy Glide, bez boostova | 72–85% | uvek |
+| Rillaboom LO, Grassy Glide, bez boostova | 93.5–110.5% | ne uvek (56% OHKO) |
+
+Zašto je Intimidate + Rillaboom problem (moje iskustvo): Grass napadi su super effective, a kombinacija "zaustavi partnera + zaustavi Milotica (Fake Out) + Grassy Glide" ga lako skida. Mega Raichu Y takođe preti Miloticu, ali Milotica skoro nikad ne leadujem protiv Raichua (tamo je lead Rillaboom + Charizard).
 
 Otvoreno: ne znam tačno šta još hoću da preživi. Sledeći korak: proći kroz optimizer i odlučiti mete.
 
-## Mega Salamence (32 Atk / 32 Spe, ostatak u HP)
+## Mega Salamence (Jolly, 3 HP / 31 Atk / 32 Spe; Dragon Dance, Double-Edge, Dragon Claw, Protect)
 
-**Cilj spreada:** max Speed i max Atk, a HP tačno toliko da **uvek** preživi Dragon Claw od Life Orb Garchompa (Jolly 32 Atk) bez Intimidate-a.
+**Cilj spreada:** max Speed, skoro max Atk, a HP tačno toliko da **uvek** preživi Dragon Claw od Life Orb Garchompa (Jolly 32 Atk) bez Intimidate-a.
+- Atk je 31 a ne 32 (ukupno 66 SP): i dalje udara jako, a Speed mora da ostane max.
+- **Speed 189** (base 120, Jolly, 32 SP). Mega Froslass (base 120, Timid 32) je takođe 189, kao i Timid/Jolly Mega Salamence u mirroru: **speed tie**, što je minimum koji hoću.
 
 Proveren račun (Lv50, Doubles):
 | Mega Salamence | LO Garchomp Dragon Claw | Preživi? |
@@ -110,9 +123,13 @@ Proveren račun (Lv50, Doubles):
 | 3 HP, Garchomp na −1 (Intimidate) | 55.4–67.6% | uvek |
 | 3 HP, Scarf Garchomp | 63.5–76.3% | uvek |
 
-Znači **3 HP je minimum**; sa 2 HP pada na najveći roll. Nature (Jolly/Adamant) tu ne igra ulogu.
+Znači **3 HP je minimum**; sa 2 HP pada na najveći roll.
 
-## Flamigo — još nije objašnjen
+## Flamigo (Focus Sash, Jolly, 2 HP / 32 Atk / 32 Spe; Close Combat, Throat Chop, Brave Bird, Protect)
+
+**Uloga:** Costar kopira boostove partnera (Dragon Dance, Coil, Swords Dance) i onda udara što jače može. Zato max Atk i max Speed (Speed 156: base 90, Jolly, 32 SP).
+
+**Zašto Sash, a ne bulk:** Flamigo je jako krhak, posebno na SpD strani. Ulaganje u bulk ništa ne menja: čak i kad kopira Coil (+1 Def) pada od dva fizička udarca, a od jednog super effective specijalnog napada uvek. Sash mu garantuje da preživi bar jedan udarac.
 
 ## Najteži matchupovi (moja procena, 8. dec)
 
