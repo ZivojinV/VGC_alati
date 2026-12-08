@@ -22,7 +22,7 @@ Jednokratni zadaci idu dok ih ne potvrdiš; ponavljajući imaju podsetnik.
 | A10 | Dril: planovi napamet | čeka potvrdu (radi kad postoje M-D planovi) | posle prvih planova |
 | A11 | Expanding Force single-target bez ×0.75 | čeka potvrdu | Dril/analiza: Indeedee vs jedna meta = tvoj Showdown calc u Singles |
 | A12 | Šablon za beleške u appu (Planovi) | čeka potvrdu | Preuzmi i odštampaj 1 list |
-| A13 | M-D spisak Pokemona + meta setovi u appu | zakazano (3. dec) | posle objave M-D |
+| A13 | M-D spisak Pokemona + meta setovi u appu | čeka potvrdu (8. dec, artifact `1796738216-fb34`, commit `1fc76e8`): kompletan spisak legalnih M-D Pokemona (253 vrste + 40 formi; Showdown champions v1.3.0) kao podrazumevani "Pokemoni u regulaciji" (stari neizmenjen spisak se sam zamenjuje, ručno menjan ostaje, redovi sa statovima se čuvaju); 93 legalna itema + 85 Mega Stone-ova, set sa nelegalnim itemom dobija upozorenje (tim, meta, OTS); Mega je legalna ako joj je Mega Stone legalan. Ispravljen meta set: Talonflame Covert Cloak → Sharp Beak. Meta setovi (40) i dodatna lista za Brzinu (30) bez upozorenja o legalnosti | Meta setovi → spisak počinje sa "Reg M-D: svi legalni Pokemoni"; stavi u tim npr. Covert Cloak → upozorenje |
 | A14 | M-D top timovi u team preview dril | zakazano (9. dec) | Dril → Team preview |
 
 | A15 | Ubrzanje solvera (plan i rezultati u `claude/solver-optimizacija.md`) | **deo urađen (v5.13): 1,4–2,8× brže, iste vrednosti; više jezgara eksperimentalno** — čeka tvoju probu (Pozicija, isto kao pre, plus probaj "više jezgara") | Uporedi vreme na istoj poziciji sa/bez "više jezgara"; javi broj jezgara |
