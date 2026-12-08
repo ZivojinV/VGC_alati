@@ -5,6 +5,8 @@ const metaMD = fs.readFileSync('meta-sets-md.txt','utf8');
 const metaMDv1 = fs.readFileSync('meta-sets-md-v1.txt','utf8');
 const speedXMD = fs.readFileSync('speed-extra-md.txt','utf8');
 const teamFacts = fs.readFileSync('team-facts.txt','utf8');
+const rosterMD = fs.readFileSync('roster-md.txt','utf8');
+const itemsMD = fs.readFileSync('items-md.txt','utf8');
 let html = fs.readFileSync('app.html','utf8');
 const workerSrc = fs.readFileSync('worker-src.js','utf8')
   .replace('/*LOGIC*/', () => fs.readFileSync('logic.js','utf8'))
@@ -32,6 +34,8 @@ html = html.replace('/*PREFS*/', () => fs.readFileSync('prefs.js','utf8'))
   .replace('/*METAMD*/', () => JSON.stringify(metaMD))
   .replace('/*SPEEDXMD*/', () => JSON.stringify(speedXMD))
   .replace('/*TEAMFACTS*/', () => JSON.stringify(teamFacts))
+  .replace('/*ROSTERMD*/', () => JSON.stringify(rosterMD))
+  .replace('/*ITEMSMD*/', () => JSON.stringify(itemsMD))
   .replace('/*META*/', () => JSON.stringify(meta))
   .replace('/*WORKERSRC*/', () => JSON.stringify(workerSrc).replace(/<\//g, '<\\/'));
 fs.mkdirSync('dist',{recursive:true});

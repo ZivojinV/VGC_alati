@@ -387,6 +387,9 @@ const DEFAULT_TEAM = /*TEAM*/;
 const DEFAULT_META = /*META*/;
 const DEFAULT_META_MD_V1 = /*METAMDV1*/;
 const DEFAULT_META_MD = /*METAMD*/;
+// Reg M-D: all legal Pokemon (default "Pokemoni u regulaciji") and legal items (roster-md.txt, items-md.txt; Showdown champions mod)
+const DEFAULT_CUSTOM_MD = /*ROSTERMD*/;
+const LEGAL_ITEMS_MD = new Set(/*ITEMSMD*/.split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#')).map((s) => L.toID(s)));
 // default meta sets per regulation (M-D: by usage, meta-sets-md.txt; others start from M-C's)
 const regMetaDefault = (r) => (r === 'M-D' ? DEFAULT_META_MD : DEFAULT_META);
 const WORKER_SRC = /*WORKERSRC*/;
@@ -446,7 +449,10 @@ function parseCustom(text) {
 }
 function inRoster(sp) {
   if (!CUSTOM.roster || !CUSTOM.roster.size || !sp) return true;
-  return [sp.name, sp.baseSpecies, String(sp.name || '').replace(/-Mega.*$/, '')].some((n) => n && CUSTOM.roster.has(L.toID(n)));
+  if ([sp.name, sp.baseSpecies, String(sp.name || '').replace(/-Mega.*$/, '')].some((n) => n && CUSTOM.roster.has(L.toID(n)))) return true;
+  // M-D: a Mega whose Mega Stone is legal (e.g. Floette-Mega: only Floette-Eternal is on the list, not Floette)
+  const stone = sp.requiredItem || sp.stone;
+  return REG.cur === 'M-D' && isMegaSpecies(sp) && !!stone && LEGAL_ITEMS_MD.has(L.toID(stone));
 }
 function getSpecies(name) {
   const c = CUSTOM.byName[L.toID(name || '')];
@@ -513,6 +519,8 @@ function resolveSet(set, opts = {}) {
   if (!set.nature) info.warnings.push('Nature nije naveden (računa se neutralno)');
   if (sp.custom) info.warnings.push(`Ručni podaci: statovi iz spiska regulacije ${REG.cur} (calc ovu vrstu još ne zna)`);
   if (!inRoster(sp)) info.warnings.push(`Nije na spisku Pokemona za regulaciju ${REG.cur}`);
+  // M-D items: the legal list; a Mega Stone added with a stat row in "Pokemoni u regulaciji" also counts
+  if (REG.cur === 'M-D' && set.item && !LEGAL_ITEMS_MD.has(L.toID(set.item)) && !CUSTOM.byStone[L.toID(set.item)]) info.warnings.push(`Item ${set.item} nije legalan u regulaciji M-D`);
   if (info.ability && !GEN.abilities.get(L.toID(info.ability)) && !['Dragonize', 'Mega Sol'].includes(info.ability)) info.warnings.push(`Ability ${info.ability} nije modelovana u calc-u`);
   if (['Dragonize', 'Mega Sol'].includes(info.ability)) info.warnings.push(`${info.ability} je približno modelovana`);
   for (const mv of set.moves) {
@@ -771,9 +779,15 @@ function regApplyInputs() {
   // M-D: its own extra speed list, also when the saved one is only an unedited copy of M-C's (or the old one-Pokemon default)
   const savedSx = regGet('speed-extra', null), mcSx = mc('speed-extra', DEFAULT_SPEED_EXTRA);
   $('s-extra').value = REG.cur === 'M-D' ? (savedSx == null || [mcSx, DEFAULT_SPEED_EXTRA].some((x) => savedSx.trim() === String(x).trim()) ? DEFAULT_SPEED_EXTRA_MD : savedSx) : savedSx ?? mcSx;
-  // a regulation without its own list starts from M-C's; M-D adds its 24 new Pokemon (only when M-C has a list: empty = no check)
+  // a regulation without its own list starts from M-C's. M-D: the full legal list (plus the stat rows of Megas the calc
+  // does not know, kept from M-C's list); a saved M-D list that is only the old unedited default (M-C's + MD_NEW) is upgraded
   const base = mc('custom', ''), NL = String.fromCharCode(10);
-  $('x-custom').value = regGet('custom', null) ?? (REG.cur === 'M-D' && base.trim() ? base.trimEnd() + NL + MD_NEW.join(NL) + NL : base);
+  if (REG.cur === 'M-D') {
+    const savedC = regGet('custom', null), oldDef = base.trim() ? base.trimEnd() + NL + MD_NEW.join(NL) + NL : base;
+    const statRows = base.split(NL).filter((l) => l.includes('|') && !l.trim().startsWith('#'));
+    const fresh = DEFAULT_CUSTOM_MD.trimEnd() + NL + (statRows.length ? '# Mege sa ručnim statovima (iz M-C spiska)' + NL + statRows.join(NL) + NL : '');
+    $('x-custom').value = savedC == null || savedC.trim() === oldDef.trim() ? fresh : savedC;
+  } else $('x-custom').value = regGet('custom', null) ?? base;
   $('h-reg').textContent = 'Reg ' + REG.cur; $('x-regname').textContent = REG.cur;
   document.title = 'VGC alati · Reg ' + REG.cur;
 }

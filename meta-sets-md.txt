@@ -273,7 +273,7 @@ Modest Nature
 - Yawn
 - Protect
 
-Talonflame @ Covert Cloak
+Talonflame @ Sharp Beak
 Ability: Gale Wings
 Jolly Nature
 - Brave Bird
