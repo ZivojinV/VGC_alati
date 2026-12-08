@@ -1,25 +1,27 @@
 // ---------- Storage: the artifact's db keeps everything; localStorage is only a cache ----------
 // Teams, meta lists, speed lists, settings, drill progress: one doc per key in the db collection "prefs",
 // so they survive another browser, another device or cleared site data.
-// games / plans / disagree have their own db collections; replay is only the last pasted log.
+// games / plans / disagree have their own db collections; replay is only the last pasted log; pz-res is the last
+// endgame result (a cache; "Sačuvaj analizu trajno" saves analyses to the db). Values over PREF_MAX stay local.
 // Load: the db is read before the app starts. A key changed in this browser after its last db save is uploaded;
 // otherwise the db wins. Teams are merged (union), so a team that exists only in this browser is never lost.
 const LS_PREFIX = 'vgc-tools-v1-';
-const PREF_SKIP = /^(games|plans|disagree|replay)$/;
+const PREF_SKIP = /^(games|plans|disagree|replay|pz-res)$/;
+const PREF_MAX = 400000;
 const PREF_MT = '__mt'; // local modification time per key
 const prefId = (k) => 'k_' + encodeURIComponent(k).replace(/[^A-Za-z0-9]/g, (c) => '_' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 const lsGet = (k) => { try { return localStorage.getItem(LS_PREFIX + k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(LS_PREFIX + k, v); } catch {} };
 const PREFS = { db: null, state: 'local', pending: new Map(), timer: 0, flushing: false, mt: {}, failed: 0 };
 try { PREFS.mt = JSON.parse(lsGet(PREF_MT) || '{}') || {}; } catch { PREFS.mt = {}; }
-const prefSynced = (k) => !k.startsWith('__') && !PREF_SKIP.test(k);
+const prefSynced = (k, v) => !k.startsWith('__') && !PREF_SKIP.test(k) && (v == null || String(v).length <= PREF_MAX);
 const store = {
   get(k, d) { const v = lsGet(k); return v == null ? d : v; },
   set(k, v) {
     v = String(v);
     if (lsGet(k) === v) return;
     lsSet(k, v);
-    if (!prefSynced(k)) return;
+    if (!prefSynced(k, v)) return;
     PREFS.mt[k] = Date.now();
     lsSet(PREF_MT, JSON.stringify(PREFS.mt));
     prefQueue(k, v);
@@ -131,7 +133,7 @@ function prefsMerge(docs, late) {
       const key = localStorage.key(i);
       if (!key || !key.startsWith(LS_PREFIX)) continue;
       const k = key.slice(LS_PREFIX.length);
-      if (!prefSynced(k) || remote.has(k)) continue;
+      if (!prefSynced(k, localStorage.getItem(key)) || remote.has(k)) continue;
       if (!PREFS.mt[k]) PREFS.mt[k] = Date.now();
       PREFS.pending.set(k, localStorage.getItem(key));
     }
