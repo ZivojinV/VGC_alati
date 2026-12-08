@@ -24,6 +24,7 @@ Tim (8. dec 2026): Mega Charizard X, Milotic, Rillaboom, Flamigo, Mega Salamence
 Sada je samo 32 HP / 32 Atk / 2 SpD, bez posebnog razloga. Ideja za kasnije: uložiti u Speed da bude brži od većine drugih Rillabooma u Fake Out bitci (isti priority, brži ide prvi), ili nešto drugo. Brojevi za razgovor:
 - Rillaboom base 85: Adamant 0 SP = **105**, Adamant 32 SP = **137**, Jolly 32 SP = **150**.
 - Treba proveriti koliko Speed-a nose drugi Rillaboomi u meti i šta bi se izgubilo od HP/Atk.
+- Iskustvo (8. dec): Fake Out bitke protiv drugih Rillabooma uglavnom dobijam, ali sam igrao mnogo protiv Sassy Rillabooma u Trick Room timovima, pa to ne znači mnogo. I dalje mi je bitno da budem brži od protivničkog Rillabooma.
 
 ## Kingambit (Black Glasses, Brave, 16 HP / 26 Atk / 24 SpD; Kowtow Cleave, Sucker Punch, Swords Dance, Protect) — još nije čvrst
 
@@ -78,8 +79,41 @@ Sve ostalo (npr. Kowtow +2 na Sylveon 0 → 6%) se praktično ne menja. Ništa o
 
 **Zaključak:** razlika je stvarna: Life Orb daje bitne KO-ove (Heatran, Rillaboom, Regidrago, Garchomp, Mega Salamence, Archaludon na +1/+2; Mega Raichu Y Sucker bez boosta). Ali spread je pravljen za bulky Kingambita koji ostaje na terenu, a recoil to kvari već od prvog napada. **Za ovaj spread ostaje Black Glasses.** Life Orb ima smisla samo ako se Kingambit igra kao cleaner sa više Atk-a, a ne kao bulky.
 
-**Odluka (8. dec 2026): Black Glasses za sada.** Posle igranja javljam utiske, pa se vraćamo na ovo (npr. da li su falili baš ti KO-ovi iz tabele).
+**Odluka (8. dec 2026): Black Glasses za sada, ali Life Orb je verovatno konačni item.** Prvo još malo testiram Black Glasses, pa javljam utiske.
 
-## Ostali (još nisu objašnjeni)
+Moji razlozi za Life Orb (posle računa):
+- Recoil dolazi tek posle napada. Na turnu Swords Dance-a Kingambit je pun, pa Heat Wave (bez Specs-a i Sunca) i dalje preživljava, a posle toga ima Sucker Punch spreman. Bulk ostaje isti.
+- U Grassy Terrainu se leči 1/16 po turnu (11 HP), što vraća deo recoila (19 HP).
+- Ako padne ispod 10%, ostaje mu još samo jedan napad. To je cena, ali "najbolja odbrana je dobar napad": ako čisti Pokemone, vredi.
+- Bez boosta Life Orb već donosi skoro siguran Sucker Punch KO na Mega Raichu Y (94%) i Mega Latias 13% → 56%. Dark tip koji ne ubija Mega Latias nema smisla.
 
-Milotic, Flamigo, Mega Salamence: razlozi buildova dolaze kasnije.
+Pretpostavke računa: protivnici su imali "popularni" spread (napadači 32 u napadni stat + 32 Spe, bez HP-a; support 32 HP / 17 Def / 17 SpD). To nije najgori slučaj: protivnik sa više HP-a/Def-a prima manje.
+
+## Milotic (spread Josepha Ugartea) — cilj još nije jasan
+
+Spread je preuzet od Josepha Ugartea. Šta preživljava:
+- Solar Beam od Mega Charizarda Y.
+- Fizički napad posle Sitrus Berry leka.
+- Posle Coila (+1 Def) ume da preživi i Wood Hammer od Rillabooma (taj Rillaboom je bio pod Intimidate-om).
+
+Otvoreno: ne znam tačno šta još hoću da preživi. Sledeći korak: proći kroz optimizer i odlučiti mete.
+
+## Mega Salamence (32 Atk / 32 Spe, ostatak u HP)
+
+**Cilj spreada:** max Speed i max Atk, a HP tačno toliko da **uvek** preživi Dragon Claw od Life Orb Garchompa (Jolly 32 Atk) bez Intimidate-a.
+
+Proveren račun (Lv50, Doubles):
+| Mega Salamence | LO Garchomp Dragon Claw | Preživi? |
+|---|---|---|
+| 2 HP (172 HP) | 83.1–100% | **ne uvek** (6.3% OHKO) |
+| 3 HP (173 HP) | 82.6–99.4% | **uvek** |
+| 3 HP, Garchomp na −1 (Intimidate) | 55.4–67.6% | uvek |
+| 3 HP, Scarf Garchomp | 63.5–76.3% | uvek |
+
+Znači **3 HP je minimum**; sa 2 HP pada na najveći roll. Nature (Jolly/Adamant) tu ne igra ulogu.
+
+## Flamigo — još nije objašnjen
+
+## Najteži matchupovi (moja procena, 8. dec)
+
+Osećam da imam šansu protiv svih timova; najviše zavisi od pravih odluka. Najviše problema prave timovi sa **Intimidate-om i Rillaboomom**: lako srede Milotica.
