@@ -58,3 +58,21 @@ O: 226 (151 × 1.5).
 P: Obični Rotom (base 91), max Speed: Timid, 32 SP?
 O: 157 (91 + 52 = 143, × 1.1). Neutralna 32 SP: 143; 0 SP: 111.
 Beleška: Champions Lv50: neinvestirano = base + 20, max = base + 52, +nature × 1.1, −nature × 0.9 (zaokruženo nadole). Upisano 9. dec 2026.
+
+## Kingambit +2 Sucker Punch na Regidraga (bez HP-a)
+Strana: ja napadam
+Napada: Kingambit
+Brani: Regidrago Modest, 2 HP / 0 Def (Regidrago)
+Potez: Sucker Punch, +2 Atk
+- Black Glasses: 97.4-114.8
+- Life Orb: 105.4-124.1
+Beleška: Moj utisak: Life Orb na +2 skoro uvek ubija Regidraga Sucker Punchom, a Black Glasses ni blizu. Calc protiv Regidraga bez HP-a: Life Orb uvek ubija, Black Glasses ubija u 81% (pada samo na najniže rollove). Upisano 9. dec 2026.
+
+## Kingambit +2 Sucker Punch na bulky Regidraga (32 HP)
+Strana: ja napadam
+Napada: Kingambit
+Brani: Regidrago Modest, 32 HP / 0 Def (Regidrago)
+Potez: Sucker Punch, +2 Atk
+- Black Glasses: 87.9-103.5
+- Life Orb: 95.1-112
+Beleška: Protiv Regidraga sa 32 HP: Life Orb ubija u ~69%, Black Glasses samo ~25%. Tu je razlika velika. Sa 16 HP: Life Orb uvek, Black Glasses ~56%. Ako Regidrago ulaže i u Def (32 HP / 17 Def), ni jedan ne ubija (BG 70.6–83.3%, LO 76.2–90.2%). Upisano 9. dec 2026.
