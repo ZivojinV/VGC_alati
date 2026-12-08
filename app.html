@@ -83,6 +83,7 @@ button.bad{color:var(--bad)}
 .hp-v{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;min-width:38px;text-align:right}
 details>summary{cursor:pointer}details.panel>summary{list-style-position:outside}
 #status{padding:3px 9px;border-radius:12px;background:var(--chip)}
+#sync{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--muted);cursor:help}#sync.local{color:var(--warn)}#sync.err{color:var(--bad);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -95,6 +96,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
     <a href="#tim">Moj tim</a><a href="#tester">Tester tima</a><a href="#meta">Meta setovi</a><a href="#replay">Replay</a><a href="#partije">Partije</a><a href="#endgame">Endgame kalkulator</a><a href="#trening">Endgame trening</a><a href="#dril">Dril</a><a href="#planovi">Planovi</a><a href="#info">Info</a>
   </nav>
   <div id="status">Učitavam calc engine…</div>
+  <div id="sync" class="local">Učitavam podatke…</div>
 </header>
 <main>
   <div class="panel" id="conds">
@@ -380,10 +382,7 @@ const TYPE_COLORS = { Normal: '#9a9a78', Fire: '#e0702c', Water: '#4a7fe0', Elec
 const typeChips = (types) => (types || []).map((t) => `<span class="tchip" style="background:${TYPE_COLORS[t] || '#777'}">${esc(t)}</span>`).join('');
 const hpColor = (p) => (p > 50 ? 'var(--ko1)' : p > 20 ? 'var(--ko2)' : 'var(--bad)');
 const hpBar = (p) => { const v = Math.max(0, Math.min(100, Math.round(p))); return `<div class="hp"><div class="hp-bar"><span style="width:${v}%;background:${hpColor(v)}"></span></div><span class="hp-v">${v}%</span></div>`; };
-const store = {
-  get(k, d) { try { const v = localStorage.getItem('vgc-tools-v1-' + k); return v == null ? d : v; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('vgc-tools-v1-' + k, v); } catch {} },
-};
+/*PREFS*/
 
 let C = null, Dex = null, GEN = null, ready = false;
 // ---------- Regulations & teams ----------
