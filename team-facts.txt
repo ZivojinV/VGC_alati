@@ -1,0 +1,20 @@
+# Činjenice o mom timu: calcovi i stvari koje treba da znam napamet. Tab "Moj tim dril" me ispituje iz ovog fajla.
+# Format (svaka činjenica počinje sa ##):
+#   ## kratak naslov
+#   Brani: moj Pokemon (kratko ime za pitanja: Mence)
+#   Napada: protivnikov Pokemon (+ šta drži ako je bitno)
+#   Potez: potez + boost (npr. Sucker Punch, +2 Atk)
+#   - varijanta: min-max      (procenat od punog HP-a; ~ na kraju znači procena)
+#   Beleška: slobodan tekst, prikazuje se posle odgovora
+# ili kao kartica:
+#   P: pitanje
+#   O: odgovor
+
+## Salamence protiv +2 Sucker Punch od Kingambita
+Brani: Salamence (Mence)
+Napada: Kingambit
+Potez: Sucker Punch, +2 Atk
+- Chople Berry (bez Life Orb / Black Glasses): 69.9-83.2
+- Black Glasses: 83.8-99.4
+- Life Orb: 90.9-108.2~
+Beleška: Na 100% HP Mence sigurno preživi +2 Sucker od Chople Gambita (bez Life Orb / Black Glasses), a i od Black Glasses Gambita. Od +2 Life Orb Gambita više ne preživi (Life Orb opseg je procena ×1.3, nije iz calca). Upisano 8. dec 2026.

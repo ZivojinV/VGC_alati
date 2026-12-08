@@ -94,7 +94,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
   <div class="row" style="gap:6px"><label class="small">Regulacija <select id="g-reg"></select></label><label class="small">Tim <select id="g-team"></select></label></div>
   <nav id="nav">
     <a href="#batch">Batch calc</a><a href="#matchup">Matchup (OTS)</a><a href="#brzina">Brzina</a>
-    <a href="#tim">Moj tim</a><a href="#tester">Tester tima</a><a href="#meta">Meta setovi</a><a href="#replay">Replay</a><a href="#partije">Partije</a><a href="#endgame">Endgame kalkulator</a><a href="#trening">Endgame trening</a><a href="#dril">Dril</a><a href="#planovi">Planovi</a><a href="#info">Info</a>
+    <a href="#tim">Moj tim</a><a href="#tester">Tester tima</a><a href="#meta">Meta setovi</a><a href="#replay">Replay</a><a href="#partije">Partije</a><a href="#endgame">Endgame kalkulator</a><a href="#trening">Endgame trening</a><a href="#dril">Dril</a><a href="#timdril">Moj tim dril</a><a href="#planovi">Planovi</a><a href="#info">Info</a>
   </nav>
   <div id="status">Učitavam calc engine…</div>
   <div id="sync" class="local">Učitavam podatke…</div>
@@ -329,6 +329,21 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
     </div>
     <div class="panel" id="dr-q"></div>
     <div class="panel"><h2>Statistika</h2><div id="dr-stats"></div></div>
+  </section>
+
+  <section class="view" id="v-timdril">
+    <div class="panel">
+      <div class="row"><h2 style="margin:0">Moj tim dril</h2><button id="td-reset" class="ghost" style="margin-left:auto">Resetuj statistiku</button></div>
+      <p class="small muted" style="margin:6px 0 0">Pitanja iz činjenica o tvom timu: da li preživi na N% HP, koliko radi, koji item drži, koliko HP treba. Činjenice koje napišeš Claudeu u chatu on upisuje u <code>team-facts.txt</code> u repou; svoje možeš dodati i sam dole. Promašeno dolazi češće.</p>
+    </div>
+    <div class="panel" id="td-q"></div>
+    <div class="panel"><h2>Statistika</h2><div id="td-stats"></div></div>
+    <div class="panel"><h2>Činjenice</h2><div id="td-list"></div>
+      <h2 style="margin-top:14px">Tvoje beleške</h2>
+      <p class="small muted" style="margin:0 0 6px">Isti format kao u repou. Svaka činjenica počinje sa <code>## naslov</code>, pa <code>Brani: Salamence (Mence)</code>, <code>Napada: Kingambit</code>, <code>Potez: Sucker Punch, +2 Atk</code>, redovi <code>- Black Glasses: 83.8-99.4</code> i <code>Beleška: …</code>. Za karticu: <code>P: pitanje</code> i <code>O: odgovor</code>. Čuva se u bazi.</p>
+      <textarea id="td-own" rows="8" style="width:100%" placeholder="## Moj calc&#10;Brani: Salamence (Mence)&#10;Napada: Kingambit&#10;Potez: Kowtow Cleave&#10;- bez itema: 40-48"></textarea>
+      <div class="row" style="margin-top:6px"><button id="td-save" class="primary">Sačuvaj</button><span class="small muted" id="td-msg"></span></div>
+    </div>
   </section>
 
   <section class="view" id="v-info">
@@ -741,6 +756,7 @@ function renderInfo() {
 /*LIBRARYUI*/
 /*POSITIONUI*/
 /*DRILLUI*/
+/*TEAMDRILLUI*/
 /*SHEETUI*/
 
 // ---------- State & wiring ----------
@@ -783,7 +799,7 @@ function renderAll() { renderBatch(); renderSpeed(); renderTeam(); renderMeta();
 
 function route() {
   const v0 = (location.hash || "#batch").slice(1), v = v0 === "pozicija" ? "endgame" : v0;
-  const ok = ['batch', 'matchup', 'brzina', 'tim', 'meta', 'replay', 'trening', 'planovi', 'info', 'tester', 'partije', 'endgame', 'dril'].includes(v) ? v : 'batch';
+  const ok = ['batch', 'matchup', 'brzina', 'tim', 'meta', 'replay', 'trening', 'planovi', 'info', 'tester', 'partije', 'endgame', 'dril', 'timdril'].includes(v) ? v : 'batch';
   document.querySelectorAll('section.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + ok));
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + ok));
   $('conds').style.display = ['batch', 'matchup', 'brzina', 'tester'].includes(ok) ? '' : 'none';
@@ -793,6 +809,7 @@ function route() {
     if (ok === 'partije' && typeof renderLibrary === 'function') renderLibrary();
     if (ok === 'endgame' && ready && typeof renderPosition === 'function') renderPosition();
     if (ok === 'dril' && typeof renderDrill === 'function') renderDrill();
+    if (ok === 'timdril' && typeof renderTeamDrill === 'function') renderTeamDrill();
   } catch (e) { console.error('view', ok, e); }
 }
 async function copy(text, msgEl) {
@@ -835,6 +852,7 @@ function init() {
   wireLibrary();
   wirePosition();
   wireDrill();
+  wireTeamDrill();
   wireSheet();
   $('r-go').addEventListener('click', renderReplay);
   $('r-file').addEventListener('change', (e) => { if (e.target.files.length) loadReplayFiles(e.target.files); });
