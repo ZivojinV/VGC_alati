@@ -45,11 +45,38 @@ Sigurniji sam u spread Charizarda X nego u ovaj.
 
 Znači "uvek preživi" važi za Heatrana bez Specs-a i bez Sunca.
 
-**Black Glasses ili Life Orb — otvoreno (domaći):**
+**Black Glasses ili Life Orb (račun urađen 8. dec 2026):**
 - Life Orb ×1.3, Black Glasses ×1.2 (samo Dark potezi). Posle Swords Dance-a (×2): 2.6 prema 2.4. Razlika je u oba slučaja ista relativno (Life Orb je ~8% jači), ali kako šteta raste, tih 8% može da bude razlika u nekom KO-u.
-- Life Orb pojačava i ne-Dark poteze (ovde ih nema; svi napadi su Dark: Kowtow Cleave, Sucker Punch) i košta 10% HP po napadu.
-- Treba izračunati: da li Life Orb daje bitne KO-ove bez boosta, posle Swords Dance-a ili posle Defianta (+2), koje Black Glasses ne daje.
-- Moj osećaj: hoću da Kingambit ostane na terenu i bude bulky, a Life Orb recoil bi to kvario. Odluka čeka račun.
+- Life Orb pojačava i ne-Dark poteze (ovde ih nema; svi napadi su Dark: Kowtow Cleave, Sucker Punch) i košta 10% HP po napadu (19 HP od 191).
+
+Račun: @smogon/calc, Doubles, Lv50, ovaj Kingambit protiv 40 M-D meta setova iz aplikacije, sa "popularnim" spreadom protivnika (napadači 32 u napadni stat + 32 Spe, bez HP-a; support 32 HP / 17 Def / 17 SpD). Bulkiji spreadovi protivnika bi pomerili brojeve na štetu oba itema. Šansa za OHKO: Black Glasses → Life Orb.
+
+| Boost | Potez → meta | BG | LO |
+|---|---|---|---|
+| 0 | Sucker Punch → Mega Raichu Y | 56% | 94% |
+| 0 | Sucker Punch → Indeedee-F (bulky) | 69% | 100% |
+| 0 | Sucker Punch → Regieleki / Mega Latias | 13% | 56% |
+| 0 | Kowtow Cleave → Farigiraf | 94% | 100% |
+| 0 | Kowtow Cleave → Talonflame | 0 | 25% |
+| +1 (Intimidate + Defiant) | Sucker Punch → Mega Charizard Y | 56% | 100% |
+| +1 | Sucker Punch → Mega Raichu X | 38% | 81% |
+| +1 | Kowtow Cleave → Rillaboom / Regidrago | 31% | 75% |
+| +1 | Kowtow Cleave → Mega Garchomp Z | 25% | 81% |
+| +1 | Kowtow Cleave → Heatran / Mega Heatran | 0 | 31% |
+| +1 | Kowtow Cleave → Sableye (bulky) | 88% | 100% |
+| +2 (Swords Dance / Defiant) | Sucker Punch → Rillaboom / Regidrago / Mega Garchomp Z | 81% | 100% |
+| +2 | Sucker Punch → Heatran / Mega Heatran | 38% | 88% |
+| +2 | Sucker Punch → Garchomp | 25% | 81% |
+| +2 | Kowtow Cleave → Archaludon | 50% | 94% |
+| +2 | Kowtow Cleave → Sneasler | 44% | 88% |
+| +2 | Kowtow Cleave → Mega Salamence | 31% | 81% |
+| +4 | Sucker Punch → Primarina / Sylveon | 75% | 100% |
+
+Sve ostalo (npr. Kowtow +2 na Sylveon 0 → 6%) se praktično ne menja. Ništa od ovoga Black Glasses ne ubija sigurno, a Life Orb pretvara dosta "coin flip" KO-ova u skoro sigurne.
+
+**Cena Life Orba za ovaj spread:** posle samo jednog napada Kingambit je na 90% i više **ne preživljava uvek** Heat Wave od Charcoal Heatrana (78.5–92.1%) ni od Mega Heatrana (79.6–95.3%). Posle dva napada (80%) pada od oba na većinu rollova. Znači Life Orb direktno ruši glavni cilj spreada. Vraćanje Atk-a na 32 (Brave) ne može da zameni Life Orb (to je ~3%, a Life Orb daje ~8%).
+
+**Zaključak:** razlika je stvarna: Life Orb daje bitne KO-ove (Heatran, Rillaboom, Regidrago, Garchomp, Mega Salamence, Archaludon na +1/+2; Mega Raichu Y Sucker bez boosta). Ali spread je pravljen za bulky Kingambita koji ostaje na terenu, a recoil to kvari već od prvog napada. **Za ovaj spread ostaje Black Glasses.** Life Orb ima smisla samo ako se Kingambit igra kao cleaner sa više Atk-a, a ne kao bulky.
 
 ## Ostali (još nisu objašnjeni)
 
