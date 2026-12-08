@@ -23,6 +23,7 @@ function tdParse(text, src) {
     let m;
     if ((m = line.match(/^brani\s*:\s*(.+)$/i))) { const s = m[1].match(/^(.*?)\s*\((.+)\)\s*$/); cur.def = s ? s[1] : m[1]; cur.short = s ? s[2] : m[1]; }
     else if ((m = line.match(/^napada\s*:\s*(.+)$/i))) cur.atk = m[1];
+    else if ((m = line.match(/^strana\s*:\s*(.+)$/i))) cur.iAttack = /ja\s+napadam|napadam/i.test(m[1]);
     else if ((m = line.match(/^potez\s*:\s*(.+)$/i))) cur.move = m[1];
     else if ((m = line.match(/^[-•]\s*(.+?)\s*:\s*(\d+(?:[.,]\d+)?)\s*%?\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*%?\s*(~?)\s*$/))) {
       const a = +m[2].replace(',', '.'), b = +m[3].replace(',', '.');
@@ -55,7 +56,14 @@ function tdSave() { store.set('team-drill', JSON.stringify(TD.stats)); }
 
 // "Sucker Punch, +2 Atk" -> "+2 Atk Sucker Punch"
 function tdMove(f) { const p = String(f.move || 'napad').split(',').map((s) => s.trim()).filter(Boolean); return p.length > 1 ? p.slice(1).join(' ') + ' ' + p[0] : p[0]; }
-const tdAtk = (f, v) => (v ? `${f.atk || 'protivnik'} @ ${v.short}` : f.atk || 'protivnik');
+// "Kingambit @ Black Glasses" when the variant is an item (open team sheet), else "Flamigo (+1 Atk, burn)";
+// "Strana: ja napadam" = my Pokemon attacks, the defender is the opponent's
+const tdIsItem = (s) => typeof LEGAL_ITEMS_MD !== 'undefined' && LEGAL_ITEMS_MD.has(L.toID(s));
+const tdAtk = (f, v) => {
+  const a = (f.iAttack ? 'tvoj ' : '') + (f.atk || 'protivnik');
+  return !v ? a : tdIsItem(v.short) ? `${a} @ ${v.short}` : `${a} (${v.label})`;
+};
+const tdDef = (f, cap) => (f.iAttack ? (cap ? 'Protivnikov ' : 'protivnikov ') : (cap ? 'Tvoj ' : 'tvoj ')) + f.short;
 const tdRange = (v) => `${tdNum(v.min)}–${tdNum(v.max)}%${v.approx ? ' (procena)' : ''}`;
 const tdFate = (hp, v) => (hp > v.max ? 'live' : hp <= v.min ? 'die' : 'roll');
 const TD_FATE = { live: 'Preživljava sigurno', roll: 'Zavisi od rolla', die: 'Pada sigurno' };
@@ -100,7 +108,7 @@ function tdMake(f) {
     const ko = fate === 'roll' ? Math.round((100 * (v.max - hp)) / Math.max(0.1, v.max - v.min)) : 0;
     return {
       f, kind, key: f.id + '|hp', title: f.title, answer: fate, buttons: Object.entries(TD_FATE),
-      text: `${spice}Tvoj ${esc(f.short)} ima <b>${hp}% HP</b>. ${esc(atk)} baca <b>${esc(mv)}</b>. Da li preživljava?${tdHpBar(f.short, hp)}`,
+      text: `${spice}${esc(tdDef(f, true))} ima <b>${hp}% HP</b>. ${esc(atk.charAt(0).toUpperCase() + atk.slice(1))} baca <b>${esc(mv)}</b>. Da li preživljava?${tdHpBar(f.short, hp)}`,
       explain: () => `${esc(atk)}: <b>${tdRange(v)}</b>. Sa ${hp}% HP: ${fate === 'live' ? `preživljava svaki roll (max ${tdNum(v.max)}% &lt; ${hp}%).` : fate === 'die' ? `pada na svaki roll (i min ${tdNum(v.min)}% skida ${hp}%).` : `pada na deo rollova (grubo ~${ko}% šanse da padne; od ${tdNeedTxt(tdNeed(v))} je siguran).`}`,
     };
   }
@@ -111,7 +119,7 @@ function tdMake(f) {
     if (!ch.some((c) => c.v === v)) ch[0] = { v, t: tdRange(v).replace(' (procena)', '') };
     return {
       f, kind, key: f.id + '|range', title: f.title, answer: String(ch.findIndex((c) => c.v === v)), buttons: ch.map((c, k) => [String(k), c.t]),
-      text: `${spice}<b>${esc(atk)}</b> → tvoj ${esc(f.short)}, <b>${esc(mv)}</b>. Koliko radi (od punog HP-a)?`,
+      text: `${spice}<b>${esc(atk.charAt(0).toUpperCase() + atk.slice(1))}</b> → ${esc(tdDef(f))}, <b>${esc(mv)}</b>. Koliko radi (od punog HP-a)?`,
       explain: () => tdFactBox(f),
     };
   }
@@ -122,7 +130,7 @@ function tdMake(f) {
   const ch = tdShuffle([...pool].slice(0, 4)); if (!ch.includes(right)) ch[0] = right;
   return {
     f, kind, key: f.id + '|need', title: f.title, answer: right, buttons: ch.map((c) => [c, tdNeedTxt(c)]),
-    text: `${spice}<b>${esc(atk)}</b> → tvoj ${esc(f.short)}, <b>${esc(mv)}</b>. Od koliko HP-a tvoj ${esc(f.short)} <b>sigurno</b> preživljava?`,
+    text: `${spice}<b>${esc(atk.charAt(0).toUpperCase() + atk.slice(1))}</b> → ${esc(tdDef(f))}, <b>${esc(mv)}</b>. Od koliko HP-a ${esc(tdDef(f))} <b>sigurno</b> preživljava?`,
     explain: () => `${esc(atk)}: <b>${tdRange(v)}</b>, pa je siguran tek iznad ${tdNum(v.max)}%.${tdFactBox(f)}`,
   };
 }
