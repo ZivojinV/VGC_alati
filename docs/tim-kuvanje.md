@@ -78,6 +78,8 @@ Sve ostalo (npr. Kowtow +2 na Sylveon 0 → 6%) se praktično ne menja. Ništa o
 
 **Zaključak:** razlika je stvarna: Life Orb daje bitne KO-ove (Heatran, Rillaboom, Regidrago, Garchomp, Mega Salamence, Archaludon na +1/+2; Mega Raichu Y Sucker bez boosta). Ali spread je pravljen za bulky Kingambita koji ostaje na terenu, a recoil to kvari već od prvog napada. **Za ovaj spread ostaje Black Glasses.** Life Orb ima smisla samo ako se Kingambit igra kao cleaner sa više Atk-a, a ne kao bulky.
 
+**Odluka (8. dec 2026): Black Glasses za sada.** Posle igranja javljam utiske, pa se vraćamo na ovo (npr. da li su falili baš ti KO-ovi iz tabele).
+
 ## Ostali (još nisu objašnjeni)
 
 Milotic, Flamigo, Mega Salamence: razlozi buildova dolaze kasnije.
