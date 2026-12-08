@@ -367,6 +367,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
 <script type="module">
 const DEFAULT_TEAM = /*TEAM*/;
 const DEFAULT_META = /*META*/;
+const DEFAULT_META_MD_V1 = /*METAMDV1*/;
 const DEFAULT_META_MD = /*METAMD*/;
 // default meta sets per regulation (M-D: by usage, meta-sets-md.txt; others start from M-C's)
 const regMetaDefault = (r) => (r === 'M-D' ? DEFAULT_META_MD : DEFAULT_META);
@@ -641,6 +642,8 @@ Jolly Nature
 - Close Combat
 - U-turn
 - Final Gambit`;
+const DEFAULT_SPEED_EXTRA_MD = /*SPEEDXMD*/;
+const speedExtraDefault = (r) => (r === 'M-D' ? DEFAULT_SPEED_EXTRA_MD : DEFAULT_SPEED_EXTRA);
 let speedExtra = [];
 function loadSpeedExtra() { speedExtra = L.parseSets($('s-extra').value).map(resolveSet); }
 function renderSpeed() {
@@ -742,14 +745,16 @@ function renderInfo() {
 
 // ---------- State & wiring ----------
 function loadTeam() { team = L.parseSets($('t-input').value).map(resolveSet); }
-function regDefault(k) { return k === 'meta' ? regMetaDefault(REG.cur) : DEFAULT_SPEED_EXTRA; }
+function regDefault(k) { return k === 'meta' ? regMetaDefault(REG.cur) : speedExtraDefault(REG.cur); }
 function regApplyInputs() {
   // a regulation without its own lists starts from M-C's (most of the meta carries over)
   const mc = (k, d) => store.get(k + '@M-C', null) ?? store.get(k, d);
   // M-D: its own usage-based sets, also when the saved M-D list is only an unedited copy of M-C's
   const savedMeta = regGet('meta', null), mcMeta = mc('meta', DEFAULT_META);
-  $('x-input').value = REG.cur === 'M-D' ? (savedMeta == null || savedMeta.trim() === mcMeta.trim() ? DEFAULT_META_MD : savedMeta) : savedMeta ?? mcMeta;
-  $('s-extra').value = regGet('speed-extra', null) ?? mc('speed-extra', DEFAULT_SPEED_EXTRA);
+  $('x-input').value = REG.cur === 'M-D' ? (savedMeta == null || [mcMeta, DEFAULT_META_MD_V1].some((x) => savedMeta.trim() === String(x).trim()) ? DEFAULT_META_MD : savedMeta) : savedMeta ?? mcMeta;
+  // M-D: its own extra speed list, also when the saved one is only an unedited copy of M-C's (or the old one-Pokemon default)
+  const savedSx = regGet('speed-extra', null), mcSx = mc('speed-extra', DEFAULT_SPEED_EXTRA);
+  $('s-extra').value = REG.cur === 'M-D' ? (savedSx == null || [mcSx, DEFAULT_SPEED_EXTRA].some((x) => savedSx.trim() === String(x).trim()) ? DEFAULT_SPEED_EXTRA_MD : savedSx) : savedSx ?? mcSx;
   // a regulation without its own list starts from M-C's; M-D adds its 24 new Pokemon (only when M-C has a list: empty = no check)
   const base = mc('custom', ''), NL = String.fromCharCode(10);
   $('x-custom').value = regGet('custom', null) ?? (REG.cur === 'M-D' && base.trim() ? base.trimEnd() + NL + MD_NEW.join(NL) + NL : base);

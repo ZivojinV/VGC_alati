@@ -1,4 +1,4 @@
-# Reg M-D meta setovi (po usage-u, najkorišćeniji prvi). Izvor: Pikalytics Reg M-D (Showdown ladder, 3. dec 2026, prvi dani formata).
+# Reg M-D meta setovi (po usage-u, najkorišćeniji prvi). Izvor: Pikalytics Reg M-D (Showdown ladder, 3. dec 2026) + top timovi prve nedelje (Limitless, 7. dec).
 # Item i moveovi: najčešći na Pikalytics-u; ability gde Pikalytics daje očigledno pogrešne podatke ("Trace"): uobičajen ability.
 # Spread (SP) nije javan: bez EVs reda app koristi turnirsku procenu spreada. Update kad izađu rezultati prvih turnira.
 
@@ -233,3 +233,82 @@ Modest Nature
 - Draco Meteor
 - Flamethrower
 - Protect
+
+# Dodato 7. dec (rezultati prve nedelje: Limitless top timovi, snapshot-2026-12-07)
+
+Regirock @ Grassy Seed
+Ability: Clear Body
+Impish Nature
+- Body Press
+- Iron Defense
+- Rock Slide
+- Protect
+
+Floette-Mega @ Floettite
+Modest Nature
+- Moonblast
+- Dazzling Gleam
+- Calm Mind
+- Protect
+
+Staraptor-Mega @ Staraptite
+Jolly Nature
+- Brave Bird
+- Close Combat
+- Tailwind
+- Protect
+
+Latias-Mega @ Latiasite
+Timid Nature
+- Draco Meteor
+- Mist Ball
+- Tailwind
+- Protect
+
+Sylveon @ Fairy Feather
+Ability: Pixilate
+Modest Nature
+- Hyper Voice
+- Quick Attack
+- Yawn
+- Protect
+
+Talonflame @ Covert Cloak
+Ability: Gale Wings
+Jolly Nature
+- Brave Bird
+- Flare Blitz
+- Tailwind
+- Protect
+
+Sableye @ Sitrus Berry
+Ability: Prankster
+Careful Nature
+- Fake Out
+- Foul Play
+- Will-O-Wisp
+- Encore
+
+Garchomp Scarf (Garchomp) @ Choice Scarf
+Ability: Rough Skin
+Jolly Nature
+- Earthquake
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+
+Basculegion Scarf (Basculegion) @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Flip Turn
+
+Heatran Scarf (Heatran) @ Choice Scarf
+Ability: Flash Fire
+Timid Nature
+- Heat Wave
+- Earth Power
+- Flash Cannon
+- Overheat
