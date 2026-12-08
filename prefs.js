@@ -61,22 +61,28 @@ function prefShow(state, err) {
     saving: ['Čuvam…', 'Upisujem izmene u bazu.'],
     err: ['Baza: nije sačuvano', 'Upis u bazu nije uspeo (' + ((err && (err.code || err.message)) || 'greška') + '). Izmene su u ovom browseru; pokušavam ponovo na 20 s.'],
     local: ['Samo u ovom browseru', 'Baza nije dostupna (npr. aplikacija pokrenuta lokalno iz gita): izmene se čuvaju samo u ovom browseru.'],
+    stale: ['Baza stigla: klikni da osvežiš', 'Baza se javila tek posle učitavanja stranice i ima drugačije podatke (npr. tim iz drugog browsera). Klikni ovde da ih prikažem.'],
   }[state] || ['', ''];
   el.textContent = T[0];
   el.title = T[1];
   el.className = state;
+  el.onclick = state === 'stale' ? () => location.reload() : null;
 }
-// one read of the whole collection (first answer from the server, not the local cache)
+// one read of the whole collection. The server's answer is preferred; a cached answer is used when the server one does
+// not follow within 2.5 s (a listener gets no second snapshot when the server data equals the cache, so waiting only
+// for fromCache=false could time out and leave the page on this browser's old copy).
 function prefsFetch(db) {
   return new Promise((resolve, reject) => {
-    let unsub = null, done = false;
+    let unsub = null, done = false, cached = null, cacheTimer = 0;
     const stop = () => { if (typeof unsub === 'function') unsub(); else setTimeout(() => { if (typeof unsub === 'function') unsub(); }, 0); };
-    const timer = setTimeout(() => { if (!done) { done = true; stop(); reject(new Error('baza se ne javlja')); } }, 10000);
+    const finish = (docs) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(cacheTimer); stop(); resolve(docs); };
+    const fail = (e) => { if (done) return; if (cached) { finish(cached); return; } done = true; clearTimeout(timer); clearTimeout(cacheTimer); stop(); reject(e); };
+    const timer = setTimeout(() => fail(new Error('baza se ne javlja')), 10000);
     unsub = db.collection('prefs').onSnapshot((snap) => {
-      if (done || (snap.metadata && snap.metadata.fromCache)) return;
-      done = true; clearTimeout(timer); stop();
-      resolve(snap.docs.map((d) => d.data()));
-    }, (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+      const docs = snap.docs.map((d) => d.data());
+      if (snap.metadata && snap.metadata.fromCache) { cached = docs; if (!cacheTimer) cacheTimer = setTimeout(() => finish(cached), 2500); return; }
+      finish(docs);
+    }, fail);
   });
 }
 // union of two team lists; a team with the same id but other content is kept as a copy
@@ -107,25 +113,32 @@ async function prefsConnect() {
   if (PREFS.pending.size) prefFlush(); else prefShow('db');
 }
 // the first read failed: try again later; this browser's changes are uploaded once the db answers
+// The page already started on this browser's copy, so db values that differ are written to the cache and the header
+// offers a reload to show them.
 async function prefsRetry() {
-  try { prefsMerge(await prefsFetch(PREFS.db), true); prefFlush(); if (!PREFS.pending.size) prefShow('db'); }
-  catch (e) { prefShow('err', e); setTimeout(prefsRetry, 20000); }
+  try {
+    const changed = prefsMerge(await prefsFetch(PREFS.db));
+    prefFlush();
+    if (changed) prefShow('stale'); else if (!PREFS.pending.size) prefShow('db');
+  } catch (e) { prefShow('err', e); setTimeout(prefsRetry, 20000); }
 }
-function prefsMerge(docs, late) {
+// returns true if a value in this browser was replaced with the db's
+function prefsMerge(docs) {
+  let changed = false;
   const remote = new Map();
   for (const d of docs) if (d && typeof d.k === 'string' && typeof d.v === 'string' && prefSynced(d.k)) remote.set(d.k, d);
   for (const [k, d] of remote) {
     const lv = lsGet(k);
     if (k === 'teams' && lv != null && lv !== d.v) {
       const merged = teamsMerge(d.v, lv);
-      if (!late) lsSet(k, merged);
+      if (merged !== lv) { lsSet(k, merged); changed = true; }
       if (merged !== d.v) { PREFS.mt[k] = Date.now(); prefQueue(k, merged); }
       continue;
     }
     if (lv === d.v) continue;
     const localNewer = lv != null && (PREFS.mt[k] || 0) > (d.t || 0);
     if (localNewer) prefQueue(k, lv);
-    else if (!late) { lsSet(k, d.v); PREFS.mt[k] = d.t || 0; }
+    else { lsSet(k, d.v); PREFS.mt[k] = d.t || 0; changed = true; }
   }
   // keys that are only in this browser (everything saved before the db was used): upload them
   try {
@@ -139,6 +152,7 @@ function prefsMerge(docs, late) {
     }
   } catch {}
   lsSet(PREF_MT, JSON.stringify(PREFS.mt));
+  return changed;
 }
 window.addEventListener('pagehide', () => { prefFlush(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') prefFlush(); });

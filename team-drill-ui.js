@@ -13,8 +13,8 @@ const tdNum = (x) => (Math.round(x * 10) / 10).toString().replace(/\.0$/, '');
 function tdParse(text, src) {
   const out = [];
   let cur = null;
-  const blank = (title) => ({ title, def: '', short: '', atk: '', move: '', vars: [], qa: [], note: '', src });
-  const flush = () => { if (cur && (cur.vars.length || cur.qa.length)) out.push(cur); cur = null; };
+  const blank = (title) => ({ title, def: '', short: '', atk: '', move: '', vars: [], outs: [], qa: [], note: '', src });
+  const flush = () => { if (cur && (cur.vars.length || cur.outs.length || cur.qa.length)) out.push(cur); cur = null; };
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || (line.startsWith('#') && !line.startsWith('##'))) continue;
@@ -28,6 +28,7 @@ function tdParse(text, src) {
       const a = +m[2].replace(',', '.'), b = +m[3].replace(',', '.');
       cur.vars.push({ label: m[1], short: m[1].replace(/\s*\(.*\)\s*$/, ''), min: Math.min(a, b), max: Math.max(a, b), approx: !!m[4] });
     }
+    else if ((m = line.match(/^[-•]\s*(.+?)\s*=\s*(.+)$/))) cur.outs.push({ label: m[1], text: m[2], verdict: tdVerdict(m[2]) });
     else if ((m = line.match(/^bele[šs]ka\s*:\s*(.+)$/i))) cur.note += (cur.note ? ' ' : '') + m[1];
     else if ((m = line.match(/^p\s*:\s*(.+)$/i))) cur.qa.push({ q: m[1], a: '' });
     else if ((m = line.match(/^o\s*:\s*(.+)$/i)) && cur.qa.length) { const x = cur.qa[cur.qa.length - 1]; x.a += (x.a ? ' ' : '') + m[1]; }
@@ -37,6 +38,14 @@ function tdParse(text, src) {
   for (const f of out) { f.id = f.src + ':' + f.title; if (!f.short) f.short = f.def || 'tvoj Pokemon'; }
   return out;
 }
+// outcome line without numbers ("- +1 Atk = verovatno ubija, osim ako nije jako bulky"): sure KO, likely, or no KO
+function tdVerdict(t) {
+  t = String(t).toLowerCase();
+  if (/^ne\b|ne ubija|ne pada|preživ/.test(t)) return 'no';
+  if (/verovatno|zavisi|roll|osim|možda|mozda/.test(t)) return 'maybe';
+  return 'yes';
+}
+const TD_KO = { yes: 'Sigurno ubija', maybe: 'Verovatno ubija (zavisi od spreada / rolla)', no: 'Ne ubija' };
 function tdLoad() {
   try { TD.stats = JSON.parse(store.get('team-drill', 'null')); } catch { TD.stats = null; }
   if (!TD.stats || typeof TD.stats.n !== 'number') TD.stats = { n: 0, ok: 0, miss: {}, hist: [] };
@@ -59,11 +68,22 @@ function tdHpBar(name, hp) {
 }
 function tdFactBox(f) {
   const rows = f.vars.map((v) => `<tr><td>${esc(tdAtk(f, v))}</td><td class="num">${tdRange(v)}</td><td>${esc(tdNeedTxt(tdNeed(v)))}</td></tr>`).join('');
-  return `${rows ? `<table class="small" style="margin-top:4px"><thead><tr><th>${esc(tdMove(f))} na ${esc(f.def || f.short)}</th><th>šteta</th><th>sigurno preživi od</th></tr></thead><tbody>${rows}</tbody></table>` : ''}${f.note ? `<div class="small" style="margin-top:6px">${esc(f.note)}</div>` : ''}`;
+  const outs = f.outs.map((o) => `<tr><td>${esc(f.atk || '')}, ${esc(o.label)}</td><td>${esc(o.text)}</td></tr>`).join('');
+  return `${outs ? `<table class="small" style="margin-top:4px"><thead><tr><th>${esc(tdMove(f))} na ${esc(f.def || f.short)}</th><th>ishod</th></tr></thead><tbody>${outs}</tbody></table>` : ''}${rows ?`<table class="small" style="margin-top:4px"><thead><tr><th>${esc(tdMove(f))} na ${esc(f.def || f.short)}</th><th>šteta</th><th>sigurno preživi od</th></tr></thead><tbody>${rows}</tbody></table>` : ''}${f.note ? `<div class="small" style="margin-top:6px">${esc(f.note)}</div>` : ''}`;
 }
 
 function tdMake(f) {
-  if (f.qa.length && (!f.vars.length || Math.random() < 0.3)) {
+  const avail = [...(f.qa.length ? ['qa'] : []), ...(f.outs.length ? ['ko', 'ko'] : []), ...(f.vars.length ? ['num', 'num', 'num'] : [])];
+  const pick = tdRnd(avail);
+  if (pick === 'ko') {
+    const o = tdRnd(f.outs), sp = Math.random() < 0.6 ? `<span class="muted">${esc(tdRnd(TD_SPICE))}</span> ` : '';
+    return {
+      f, kind: 'ko', key: f.id + '|ko|' + o.label, title: f.title, answer: o.verdict, buttons: Object.entries(TD_KO),
+      text: `${sp}<b>${esc(f.atk || 'Napadač')}</b> (${esc(o.label)}) → <b>${esc(f.def || f.short)}</b>, ${esc(tdMove(f))}. Da li ubija?`,
+      explain: () => `${esc(o.label)}: <b>${esc(o.text)}</b>.${tdFactBox(f)}`,
+    };
+  }
+  if (pick === 'qa') {
     const c = tdRnd(f.qa);
     return { f, kind: 'qa', key: f.id + '|qa|' + c.q, title: f.title, text: esc(c.q), card: c };
   }
@@ -150,7 +170,7 @@ function tdRender() {
 function tdStats() {
   const s = TD.stats, today = new Date().toISOString().slice(0, 10), td = s.hist.filter((h) => h.d === today);
   const weak = Object.entries(s.miss).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const kn = { hp: 'da li preživi', range: 'koliko radi', item: 'koji item', need: 'koliko HP treba', qa: 'kartica' };
+  const kn = { hp: 'da li preživi', range: 'koliko radi', ko: 'da li ubija', item: 'koji item', need: 'koliko HP treba', qa: 'kartica' };
   $('td-stats').innerHTML = `<div class="kpis"><div class="kpi"><div class="kpi-l">Ova sesija</div><div class="kpi-v">${TD.session.ok}/${TD.session.n}</div></div>
     <div class="kpi"><div class="kpi-l">Danas</div><div class="kpi-v">${td.filter((h) => h.ok).length}/${td.length}</div></div>
     <div class="kpi"><div class="kpi-l">Ukupno</div><div class="kpi-v">${s.n ? Math.round((100 * s.ok) / s.n) + '%' : '—'}</div><div class="kpi-s">${s.n} pitanja</div></div>

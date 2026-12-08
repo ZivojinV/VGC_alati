@@ -84,7 +84,7 @@ button.bad{color:var(--bad)}
 .hp-v{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;min-width:38px;text-align:right}
 details>summary{cursor:pointer}details.panel>summary{list-style-position:outside}
 #status{padding:3px 9px;border-radius:12px;background:var(--chip)}
-#sync{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--muted);cursor:help}#sync.local{color:var(--warn)}#sync.err{color:var(--bad);font-weight:600}
+#sync{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--muted);cursor:help}#sync.local{color:var(--warn)}#sync.err{color:var(--bad);font-weight:600}#sync.stale{color:var(--accent-ink);background:var(--accent);font-weight:600;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -863,7 +863,12 @@ function init() {
   $('r-side').addEventListener('change', renderReplay);
   document.querySelectorAll('#v-brzina input, #v-brzina select').forEach((el) => el.addEventListener('change', renderSpeed));
   $('t-save').addEventListener('click', () => { const t = curTeam(); t.text = $('t-input').value; t.name = $('t-name').value.trim() || t.name; teamsSave(); renderPickers(); loadTeam(); renderAll(); $('t-msg').textContent += ' Sačuvano.'; });
-  $('t-new').addEventListener('click', () => { const t = curTeam(); const n = { id: 't' + Date.now().toString(36), name: t.name + ' (kopija)', reg: REG.cur, text: $('t-input').value }; TEAMS.list.push(n); switchTeam(n.id); });
+  // a pasted or edited team is saved on its own (also to the db) even without "Sačuvaj i preračunaj"
+  let tAuto = 0;
+  const tAutoSave = () => { clearTimeout(tAuto); tAuto = setTimeout(() => { const t = curTeam(), text = $('t-input').value, name = $('t-name').value.trim() || t.name; if (t.text === text && t.name === name) return; t.text = text; t.name = name; teamsSave(); renderPickers(); $('t-msg').textContent = 'Tim sačuvan. „Sačuvaj i preračunaj“ osvežava proračune.'; }, 800); };
+  $('t-input').addEventListener('input', tAutoSave);
+  $('t-name').addEventListener('input', tAutoSave);
+  $('t-new').addEventListener('click',() => { const t = curTeam(); const n = { id: 't' + Date.now().toString(36), name: t.name + ' (kopija)', reg: REG.cur, text: $('t-input').value }; TEAMS.list.push(n); switchTeam(n.id); });
   $('t-blank').addEventListener('click', () => { const n = { id: 't' + Date.now().toString(36), name: 'Novi tim ' + (TEAMS.list.length + 1), reg: REG.cur, text: '' }; TEAMS.list.push(n); switchTeam(n.id); });
   $('t-del').addEventListener('click', (e) => {
     if (TEAMS.list.length < 2) { $('t-msg').textContent = 'Ne možeš obrisati jedini tim.'; return; }
