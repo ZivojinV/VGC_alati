@@ -134,3 +134,17 @@ Znači **3 HP je minimum**; sa 2 HP pada na najveći roll.
 ## Najteži matchupovi (moja procena, 8. dec)
 
 Osećam da imam šansu protiv svih timova; najviše zavisi od pravih odluka. Najviše problema prave timovi sa **Intimidate-om i Rillaboomom**: lako srede Milotica.
+
+## Matchup planovi
+
+### Sand (M-D) sa Heatranom i Salamenceom — povoljan matchup (beleška 9. dec 2026)
+
+Matchup je povoljan, ali ga često gubim jer **premalo razmišljam** (underthinking). Pre svakog turna stani i promisli.
+
+- **Bring 4:** Milotic, Flamigo, Mega Salamence, Rillaboom.
+- **Ne nosim:** Mega Charizard X nikako; Kingambit uglavnom ne.
+- **Flamigo slobodno u lead**, ne plašiti se.
+- **Čuvaj Milotica.**
+- **Igraj agresivno ("go crazy").**
+
+Otvoreno: tačan lead i pozadina, i ostali Pokemoni protivničkog tima.
