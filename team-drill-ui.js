@@ -1,7 +1,8 @@
 // ---------- Moj tim dril: facts about my team, asked as quiz questions ----------
 // Sources: team-facts.txt (in the repo, built in) and the user's own notes (textarea, saved with store -> db).
 // A fact with damage ranges ("- variant: min-max", percent of full HP) gives HP questions (does it survive at N%?),
-// range questions, item questions and "how much HP do I need"; P:/O: lines are flashcards.
+// range questions and "how much HP do I need"; P:/O: lines are flashcards. Open team sheets: the attacker's item is
+// always known, so every question states it (Kingambit @ Black Glasses) and the damage follows from it.
 const DEFAULT_TEAM_FACTS = /*TEAMFACTS*/;
 const TD = { q: null, done: false, session: { n: 0, ok: 0 }, stats: null, facts: [], last: '' };
 const tdRnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -45,7 +46,7 @@ function tdSave() { store.set('team-drill', JSON.stringify(TD.stats)); }
 
 // "Sucker Punch, +2 Atk" -> "+2 Atk Sucker Punch"
 function tdMove(f) { const p = String(f.move || 'napad').split(',').map((s) => s.trim()).filter(Boolean); return p.length > 1 ? p.slice(1).join(' ') + ' ' + p[0] : p[0]; }
-const tdAtk = (f, v) => (v ? `${v.short} ${f.atk || 'protivnik'}` : f.atk || 'protivnik');
+const tdAtk = (f, v) => (v ? `${f.atk || 'protivnik'} @ ${v.short}` : f.atk || 'protivnik');
 const tdRange = (v) => `${tdNum(v.min)}–${tdNum(v.max)}%${v.approx ? ' (procena)' : ''}`;
 const tdFate = (hp, v) => (hp > v.max ? 'live' : hp <= v.min ? 'die' : 'roll');
 const TD_FATE = { live: 'Preživljava sigurno', roll: 'Zavisi od rolla', die: 'Pada sigurno' };
@@ -67,7 +68,6 @@ function tdMake(f) {
     return { f, kind: 'qa', key: f.id + '|qa|' + c.q, title: f.title, text: esc(c.q), card: c };
   }
   const kinds = ['hp', 'hp', 'hp', 'range', 'need'];
-  if (f.vars.length > 1) kinds.push('item');
   const kind = tdRnd(kinds), v = tdRnd(f.vars), spice = Math.random() < 0.6 ? `<span class="muted">${esc(tdRnd(TD_SPICE))}</span> ` : '';
   const mv = tdMove(f), atk = tdAtk(f, v);
   if (kind === 'hp') {
@@ -92,19 +92,6 @@ function tdMake(f) {
     return {
       f, kind, key: f.id + '|range', title: f.title, answer: String(ch.findIndex((c) => c.v === v)), buttons: ch.map((c, k) => [String(k), c.t]),
       text: `${spice}<b>${esc(atk)}</b> → tvoj ${esc(f.short)}, <b>${esc(mv)}</b>. Koliko radi (od punog HP-a)?`,
-      explain: () => tdFactBox(f),
-    };
-  }
-  if (kind === 'item') {
-    let x = null;
-    for (let t = 0; t < 30 && x == null; t++) {
-      const c = Math.round((v.min + Math.random() * (v.max - v.min)) * 10) / 10;
-      if (!f.vars.some((o) => o !== v && c >= o.min && c <= o.max)) x = c;
-    }
-    if (x == null) return tdMake(f);
-    return {
-      f, kind, key: f.id + '|item', title: f.title, answer: String(f.vars.indexOf(v)), buttons: f.vars.map((o, k) => [String(k), o.short]),
-      text: `${spice}<b>${esc(f.atk)}</b> → tvoj ${esc(f.short)}, <b>${esc(mv)}</b>: skinuo je <b>${tdNum(x)}%</b>. Šta drži ${esc(f.atk)}?`,
       explain: () => tdFactBox(f),
     };
   }
@@ -149,7 +136,7 @@ function tdRender() {
   const head = `<div class="small muted">${esc(q.title)}</div><div style="margin-top:4px">${q.text}</div>`;
   if (q.kind === 'qa') {
     const body = !q.revealed && !TD.done
-      ? `<div class="row" style="margin-top:10px"><button class="primary" data-ans="reveal">Otkrij odgovor (razmak)</button></div>`
+      ? `<div class="row" style="margin-top:10px"><button class="primary" data-ans="reveal">Otkrij odgovor (razmak)</button><button id="td-next">Preskoči (N)</button></div>`
       : `<div class="card" style="margin-top:10px">${esc(q.card.a || '—')}${q.f.note ? `<div class="small muted" style="margin-top:4px">${esc(q.f.note)}</div>` : ''}</div>` +
         (TD.done ? `<div class="row" style="margin-top:10px"><button id="td-next" class="primary">Sledeće (N)</button><span class="small ${q.ok ? 'good' : 'warn'}">${q.ok ? 'Znao si.' : 'Dolazi ponovo uskoro.'}</span></div>`
           : `<div class="row" style="margin-top:10px"><button data-ans="yes">1. Znao sam</button><button data-ans="no">2. Nisam znao</button></div>`);
