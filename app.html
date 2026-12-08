@@ -165,7 +165,7 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
     <div class="panel">
       <div class="row">
         <label>Protivnici <select id="s-src"><option value="meta">Meta setovi</option><option value="ots">Poslednji OTS (Matchup)</option><option value="all">Svi legalni Pokemoni (sve nature + Scarf)</option></select></label>
-        <span id="s-all-opts" class="row" style="gap:8px"><label>Sortiraj po <select id="s-sort"><option value="0">−nature, 0 SP</option><option value="1">neutral, 0 SP</option><option value="2">neutral, 32 SP</option><option value="3" selected>+nature, 32 SP</option><option value="4">Scarf</option></select></label><input type="text" id="s-filter" placeholder="Traži Pokemona" style="width:150px"></span>
+        <span id="s-all-opts" class="row" style="gap:8px"><label>Sortiraj po <select id="s-sort"><option value="0">−Spe nature, 0 SP</option><option value="1">neutralna, 0 SP</option><option value="2">neutralna, 32 SP</option><option value="3" selected>Jolly/Timid, 32 SP</option><option value="4">Scarf + Jolly/Timid</option></select></label><input type="text" id="s-filter" placeholder="Traži Pokemona" style="width:150px"></span>
         <label><input type="checkbox" id="s-twme">Tailwind moja strana</label>
         <label><input type="checkbox" id="s-twop">Tailwind protivnik</label>
         <label><input type="checkbox" id="s-tr">Trick Room</label>
@@ -683,7 +683,7 @@ function renderSpeed() {
 // −nature 0 SP (e.g. Sassy), neutral 0 and 32 SP (e.g. Modest), +nature 32 SP (e.g. Timid), Choice Scarf on +nature 32 SP
 // (also for Pokemon never seen with a Scarf; not for Megas, which hold their stone). Speed abilities: the one that is
 // active under the chosen weather (Swift Swim, Chlorophyll, Sand Rush, Slush Rush) or Unburden when that box is on.
-const SPEED_VARIANTS = [['−nature, 0 SP', 'Sassy', 0, ''], ['neutral, 0 SP', 'Modest', 0, ''], ['neutral, 32 SP', 'Modest', 32, ''], ['+nature, 32 SP', 'Timid', 32, ''], ['Scarf (+nature, 32 SP)', 'Timid', 32, 'Choice Scarf']];
+const SPEED_VARIANTS = [['−Spe nature (Brave, Quiet, Relaxed, Sassy), 0 SP', 'Sassy', 0, ''], ['neutralna (Adamant, Modest…), 0 SP', 'Modest', 0, ''], ['neutralna (Adamant, Modest…), 32 SP', 'Modest', 32, ''], ['+Spe nature (Jolly, Timid, Hasty, Naive), 32 SP', 'Timid', 32, ''], ['Choice Scarf + Jolly/Timid, 32 SP', 'Timid', 32, 'Choice Scarf']];
 const SPEED_WX_AB = { 'Sand Rush': 'Sand', 'Swift Swim': 'Rain', 'Chlorophyll': 'Sun', 'Slush Rush': 'Snow' };
 function allLegalSpecies() {
   const seen = new Map();
@@ -723,7 +723,7 @@ function allSpeedTable(sOpts) {
   const all = [...rows.filter((r) => !f || L.toID(r.name).includes(f)), ...mine];
   all.sort((a, b) => (sOpts.tr ? a.key - b.key : b.key - a.key) || (a.me ? -1 : b.me ? 1 : 0) || a.name.localeCompare(b.name));
   const td = (v, k) => `<td class="num"${k === col ? ' style="font-weight:700"' : ''}>${v == null ? '<span class="muted">—</span>' : v}</td>`;
-  return `<p class="small muted" style="margin:0 0 6px">${rows.length} Pokemona (regulacija ${esc(REG.cur)}, Mege posebno). Brzina posle Tailwind/TR/Icy Wind/vremena/stage-a iz panela gore; ${sOpts.tr ? 'Trick Room: najsporiji gore' : 'najbrži gore'}, sortirano po koloni „${esc(SPEED_VARIANTS[col][0])}“. Primer natura: + Timid, neutral Modest, − Sassy. Scarf računat i za Pokemone koji ga nikad nisu nosili (Mega ne može).</p>
+  return `<p class="small muted" style="margin:0 0 6px">${rows.length} Pokemona (regulacija ${esc(REG.cur)}, Mege posebno). Brzina posle Tailwind/TR/Icy Wind/vremena/stage-a iz panela gore; ${sOpts.tr ? 'Trick Room: najsporiji gore' : 'najbrži gore'}, sortirano po koloni „${esc(SPEED_VARIANTS[col][0])}“. Jolly i Timid daju istu brzinu (obe +Spe), isto i Adamant/Modest (neutralne za Speed) i Brave/Quiet/Relaxed/Sassy (−Spe). Scarf je računat za svakog Pokemona, i kad ga nikad nije nosio (Mega ne može, drži Mega Stone).</p>
   <table><thead><tr><th>#</th><th>Pokemon</th><th>Base</th>${SPEED_VARIANTS.map(([t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${all.map((r, n) => r.me
     ? `<tr class="mine"><td>${n + 1}</td><td><b>${esc(r.name)}</b>${r.mega ? '<span class="tag">Mega</span>' : ''}${r.info.item === 'Choice Scarf' ? '<span class="tag">Scarf</span>' : ''}<span class="small muted"> tvoj (${esc(r.info.nature)}, ${(r.info.set.sp || {}).spe || 0} SP)</span></td><td>${r.base}</td><td colspan="${SPEED_VARIANTS.length}"><b>${r.key}</b></td></tr>`
     : `<tr><td>${n + 1}</td><td><b>${esc(r.name)}</b>${r.mega ? '<span class="tag">Mega</span>' : ''}${r.ab ? `<span class="tag">${esc(r.ab)}</span>` : ''}</td><td>${r.base}</td>${r.vals.map(td).join('')}</tr>`).join('')}</tbody></table>`;
