@@ -1,0 +1,235 @@
+# Reg M-D: dodatni Pokemoni za Brzinu i Dril (ređi u meti, ali legalni i viđeni). Meta setovi se dodaju automatski.
+Annihilape Scarf (Annihilape) @ Choice Scarf
+Ability: Defiant
+Jolly Nature
+- Rage Fist
+- Close Combat
+- U-turn
+- Final Gambit
+
+Cobalion @ Focus Sash
+Ability: Justified
+Jolly Nature
+- Close Combat
+- Iron Head
+- Stone Edge
+- Protect
+
+Virizion @ Focus Sash
+Ability: Justified
+Jolly Nature
+- Close Combat
+- Leaf Blade
+- Stone Edge
+- Protect
+
+Latias @ Leftovers
+Ability: Levitate
+Timid Nature
+- Draco Meteor
+- Mist Ball
+- Tailwind
+- Protect
+
+Latios @ Life Orb
+Ability: Levitate
+Timid Nature
+- Draco Meteor
+- Luster Purge
+- Ice Beam
+- Protect
+
+Registeel @ Leftovers
+Ability: Clear Body
+Careful Nature
+- Body Press
+- Iron Defense
+- Iron Head
+- Protect
+
+Regice @ Leftovers
+Ability: Clear Body
+Calm Nature
+- Ice Beam
+- Thunderbolt
+- Icy Wind
+- Protect
+
+Regigigas @ Leftovers
+Ability: Slow Start
+Adamant Nature
+- Crush Grip
+- Knock Off
+- Wide Guard
+- Protect
+
+Flygon @ Choice Scarf
+Ability: Levitate
+Jolly Nature
+- Earthquake
+- Dragon Claw
+- Rock Slide
+- U-turn
+
+Greninja-Bond @ Focus Sash
+Ability: Battle Bond
+Timid Nature
+- Water Shuriken
+- Dark Pulse
+- Ice Beam
+- Protect
+
+Porygon-Z @ Choice Specs
+Ability: Adaptability
+Modest Nature
+- Hyper Beam
+- Tri Attack
+- Ice Beam
+- Thunderbolt
+
+Grafaiai @ Focus Sash
+Ability: Prankster
+Jolly Nature
+- Doodle
+- Encore
+- Super Fang
+- Protect
+
+Zangoose @ Toxic Orb
+Ability: Toxic Boost
+Jolly Nature
+- Facade
+- Close Combat
+- Quick Attack
+- Protect
+
+Cryogonal @ Leftovers
+Ability: Levitate
+Bold Nature
+- Freeze-Dry
+- Icy Wind
+- Rapid Spin
+- Protect
+
+Flamigo @ Focus Sash
+Ability: Scrappy
+Jolly Nature
+- Brave Bird
+- Close Combat
+- Feint
+- Protect
+
+Tatsugiri @ Choice Scarf
+Ability: Commander
+Timid Nature
+- Draco Meteor
+- Muddy Water
+- Icy Wind
+- Dragon Pulse
+
+
+Arcanine-Hisui @ Focus Sash
+Ability: Rock Head
+Adamant Nature
+- Flare Blitz
+- Head Smash
+- Extreme Speed
+- Protect
+
+Tyranitar-Mega @ Tyranitarite
+Jolly Nature
+- Rock Slide
+- Knock Off
+- Dragon Dance
+- Protect
+
+Excadrill @ Focus Sash
+Ability: Sand Rush
+Jolly Nature
+- High Horsepower
+- Iron Head
+- Rock Slide
+- Protect
+
+Dragonite-Mega @ Dragoninite
+Modest Nature
+- Dragon Pulse
+- Heat Wave
+- Tailwind
+- Protect
+
+Gengar-Mega @ Gengarite
+Timid Nature
+- Shadow Ball
+- Sludge Bomb
+- Perish Song
+- Protect
+
+Volcarona @ Focus Sash
+Ability: Flame Body
+Timid Nature
+- Struggle Bug
+- Overheat
+- Rage Powder
+- Protect
+
+Venusaur @ Focus Sash
+Ability: Chlorophyll
+Modest Nature
+- Leaf Storm
+- Sludge Bomb
+- Sleep Powder
+- Protect
+
+Glimmora @ Life Orb
+Ability: Toxic Debris
+Modest Nature
+- Sludge Bomb
+- Power Gem
+- Earth Power
+- Spiky Shield
+
+Delphox-Mega @ Delphoxite
+Timid Nature
+- Heat Wave
+- Psyshock
+- Nasty Plot
+- Protect
+
+Sinistcha @ Rocky Helmet
+Ability: Hospitality
+Bold Nature
+- Matcha Gotcha
+- Strength Sap
+- Rage Powder
+- Trick Room
+
+Hippowdon @ Leftovers
+Ability: Sand Stream
+Careful Nature
+- High Horsepower
+- Stone Edge
+- Yawn
+- Protect
+
+Golisopod-Mega @ Golisopite
+Adamant Nature
+- Leech Life
+- Iron Head
+- Sucker Punch
+- Swords Dance
+
+Charizard-Mega-X @ Charizardite X
+Jolly Nature
+- Flare Blitz
+- Dragon Claw
+- Dragon Dance
+- Protect
+
+Milotic @ Sitrus Berry
+Ability: Competitive
+Calm Nature
+- Scald
+- Ice Beam
+- Icy Wind
+- Protect
