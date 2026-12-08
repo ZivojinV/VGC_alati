@@ -25,6 +25,32 @@ Sada je samo 32 HP / 32 Atk / 2 SpD, bez posebnog razloga. Ideja za kasnije: ulo
 - Rillaboom base 85: Adamant 0 SP = **105**, Adamant 32 SP = **137**, Jolly 32 SP = **150**.
 - Treba proveriti koliko Speed-a nose drugi Rillaboomi u meti i šta bi se izgubilo od HP/Atk.
 
+## Kingambit (Black Glasses, Brave, 16 HP / 26 Atk / 24 SpD; Kowtow Cleave, Sucker Punch, Swords Dance, Protect) — još nije čvrst
+
+Sigurniji sam u spread Charizarda X nego u ovaj.
+
+**Cilj spreada:** da **uvek preživi Heatranov Heat Wave** (spread). Atk ne mora na 32, jer će ionako dobiti boost od Swords Dance-a (ili Defianta), pa je deo Atk-a prebačen u HP i SpD, da preživi par specijalnih napada. Fizički je ionako prirodno bulky. Od Close Combata i ostalih Fighting napada pada uvek, od toga se spreadom ne može odbraniti.
+
+**Statovi (proveren račun):** HP 191, Atk 199, Def 140, SpD 129, Spe 63. Sa 32 Atk (Brave) bi Atk bio 205, znači odricanje je samo 6 Atk (~3%).
+
+**Heat Wave na ovaj Kingambit** (Lv50, Doubles, spread ×0.75, calc iz aplikacije):
+| Heatran | Šteta | Preživi? |
+|---|---|---|
+| Modest 32 SpA, bez itema za boost (npr. Scarf) | 63.9–76.4% | uvek |
+| Timid 32 SpA | 59.7–70.2% | uvek |
+| Modest 32 SpA, Charcoal | 78.5–92.1% | uvek |
+| Mega Heatran, Modest 32 SpA | 79.6–95.3% | uvek |
+| Modest 32 SpA, Choice Specs | 97.4–116.2% | **ne uvek** (pada na većinu rollova) |
+| Modest 32 SpA, u Suncu | 97.4–114.1% | **ne uvek** |
+
+Znači "uvek preživi" važi za Heatrana bez Specs-a i bez Sunca.
+
+**Black Glasses ili Life Orb — otvoreno (domaći):**
+- Life Orb ×1.3, Black Glasses ×1.2 (samo Dark potezi). Posle Swords Dance-a (×2): 2.6 prema 2.4. Razlika je u oba slučaja ista relativno (Life Orb je ~8% jači), ali kako šteta raste, tih 8% može da bude razlika u nekom KO-u.
+- Life Orb pojačava i ne-Dark poteze (ovde ih nema; svi napadi su Dark: Kowtow Cleave, Sucker Punch) i košta 10% HP po napadu.
+- Treba izračunati: da li Life Orb daje bitne KO-ove bez boosta, posle Swords Dance-a ili posle Defianta (+2), koje Black Glasses ne daje.
+- Moj osećaj: hoću da Kingambit ostane na terenu i bude bulky, a Life Orb recoil bi to kvario. Odluka čeka račun.
+
 ## Ostali (još nisu objašnjeni)
 
-Milotic, Flamigo, Mega Salamence, Kingambit: razlozi buildova dolaze kasnije.
+Milotic, Flamigo, Mega Salamence: razlozi buildova dolaze kasnije.
