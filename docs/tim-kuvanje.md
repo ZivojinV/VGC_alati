@@ -153,4 +153,24 @@ Otvoreno: tačan lead i pozadina, i ostali Pokemoni protivničkog tima.
 
 ### Mega Glimmora (beleška 9. dec 2026)
 
-Mega Salamence je ne ubija ni posle dva Dragon Dance-a (sa punog HP-a). Ako mislim da protivnik ide na Mega Glimmoru: **čuvaj Milotica ili Kingambita za nju**. Kingambit na +2 je sređuje (Kowtow Cleave sa oba itema protiv neinvestirane, Sucker Punch sigurno samo sa Life Orbom). Obična Glimmora pada lako, ali verovatno nosi Focus Sash.
+Mega Salamence je ne ubija ni posle dva Dragon Dance-a (sa punog HP-a). Ako mislim da protivnik ide na Mega Glimmoru: **čuvaj Milotica ili Kingambita za nju**. Kingambit na +2 je sređuje (Kowtow Cleave sa oba itema protiv neinvestirane, Sucker Punch sigurno samo sa Life Orbom). Milotic i Kingambit su odgovor i protiv obične Glimmore: ona pada lako, ali verovatno nosi Focus Sash, pa treba dva udarca.
+
+### Dragapult / Mega Staraptor / Rillaboom / Heatran / Mega Glimmora / Primarina (beleška 9. dec 2026)
+
+Analizirano iz Bo3 protiv cigbungus67 (8. dec 2026, Showdown): G1 poraz, G2 pobeda. Tim je malo atipičan, ali plan važi za ovakav arhetip.
+
+Njihov OTS: Dragapult (Life Orb, Modest; Draco Meteor, Shadow Ball, Will-O-Wisp, Light Screen), Mega Staraptor (Intimidate, Adamant; Brave Bird, Close Combat, Tailwind, Protect), Rillaboom (Assault Vest; Fake Out, Grassy Glide, Wood Hammer, High Horsepower), Heatran (Leftovers; Magma Storm, Earth Power, Substitute, Protect), Mega Glimmora (Timid; Sludge Bomb, Power Gem, Earth Power, Spiky Shield), Primarina (Sitrus, Liquid Voice; Hyper Voice, Moonblast, Haze, Protect).
+
+**Bring 4:** Mega Salamence, Milotic i Kingambit sigurno, plus Rillaboom ili Flamigo (pre Rillaboom).
+- **Početni plan:** lead **Rillaboom + Kingambit**, pozadi **Mega Salamence + Milotic**. Varijanta: Flamigo umesto Milotica.
+- **Kingambit je ključan:** sređuje Dragapulta, a posle Swords Dance-a ubija dosta njihovog tima. Uz Rillaboomov Fake Out relativno lako dobija setup. Ako dovedu Mega Staraptora, Intimidate mu daje Defiant boost.
+- **Milotic je ključan i čuva se za kasni deo partije**, posebno ako dovedu Heatrana. Ne leadovati ga protiv Glimmora + Rillaboom (G2 T1: pao odmah).
+- **Mega Salamence:** zbog Intimidate-a na njihovog Staraptora i Rillabooma.
+
+Šta se videlo u replayima (brojevi iz igre):
+- Mega Glimmora Sludge Bomb → moj Milotic: 47–48%. Sludge Bomb + Wood Hammer (Rillaboom na −1) = Milotic pao u jednom turnu, dok je bacao Coil (G2 T1).
+- Mega Glimmora Sludge Bomb → moj Rillaboom: 92.3% posle Fake Outa (G1 T1, pao); 78.7% (G2 T4). Glimmora ciljano skida mog Rillabooma.
+- Mega Glimmora Power Gem → moj Mega Salamence: 87.9% (pao, jer ga je Spiky Shield već načeo), 39.9% (pao sa 40% HP-a). Dragon Claw u Spiky Shield košta HP.
+- +1 Flamigo Close Combat → Mega Glimmora 89% (G2); +1 Close Combat → Heatran 79% posle Brave Birda od 34% (G1).
+- +1 Mega Salamence Double-Edge ubio Primarinu sa punog HP-a (G2 T6).
+- Primarina Haze briše Coil i Dragon Dance boostove (G1 T7).
