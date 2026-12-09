@@ -221,3 +221,9 @@ Iz analize Francy2007k G2 T6 (neslaganje, 9. dec):
 - **Lead: Rillaboom + Charizard** (ili Mega Salamence). Milotica ne leadujem protiv Raichua.
 - **Plan:** Rillaboom baca **Wood Hammer u Raichua**, a **Charizard ili Mega Salamence baca Dragon Dance**. Detalji za Charizarda su gore, kod Mega Charizarda X (Speed 134 → 201 posle DD-a, brži od max speed Raichua, 200).
 - Mega Salamence: 189 Speed bez boosta je sporiji od max speed Raichua (200), a posle Dragon Dance-a je 283, znači brži.
+
+### Dondozo + Tatsugiri (beleška 9. dec 2026)
+
+- **Rillaboom mora da se čuva** za Dondoza (Grass je super effective).
+- Wood Hammer na Dondoza (Impish 32 HP / 32 Def): **72–86%** bez boosta, ali samo **37–44%** na +2 Def (Commander). Protiv manje bulky Dondoza (32 HP / 17 Def): 87–103.5% bez boosta, 44–52% na +2.
+- Grassy Glide je za Dondoza premalo: 33.5–40.5% bez boosta, ~17–21% na +2.
