@@ -12,8 +12,10 @@ export function appSource() {
   const cut = mod.indexOf('\ninit();\nloadLibs()');
   if (cut < 0) throw new Error('app.html: init()/loadLibs() not found');
   mod = mod.slice(0, cut);
-  const sub = { LOGIC: 'logic.js', REPLAY: 'replay.js', SOLVER: 'solver.js', CALCCORE: 'calc-core.js', REPLAYUI: 'replay-ui.js', SOLVERUI: 'solver-ui.js', TRAINERUI: 'trainer-ui.js', PLANSUI: 'plans-ui.js', TESTERUI: 'tester-ui.js', CHECKLISTUI: 'checklist-ui.js', DISAGREEUI: 'disagree-ui.js', LIBRARYUI: 'library-ui.js', POSITIONUI: 'position-ui.js', DRILLUI: 'drill-ui.js', SHEETUI: 'sheet-ui.js' };
-  const fill = (s) => s.replace(/\/\*([A-Z]+)\*\//g, (m, k) => k === 'TEAM' ? JSON.stringify(read('team.txt')) : k === 'META' ? JSON.stringify(read('meta-sets.txt')) : k === 'METAMD' ? JSON.stringify(read('meta-sets-md.txt')) : k === 'WORKERSRC' ? '""' : sub[k] ? read(sub[k]) : m);
+  const sub = { LOGIC: 'logic.js', REPLAY: 'replay.js', SOLVER: 'solver.js', CALCCORE: 'calc-core.js', REPLAYUI: 'replay-ui.js', SOLVERUI: 'solver-ui.js', TRAINERUI: 'trainer-ui.js', PLANSUI: 'plans-ui.js', TESTERUI: 'tester-ui.js', CHECKLISTUI: 'checklist-ui.js', DISAGREEUI: 'disagree-ui.js', LIBRARYUI: 'library-ui.js', POSITIONUI: 'position-ui.js', DRILLUI: 'drill-ui.js', SHEETUI: 'sheet-ui.js', PREFS: 'prefs.js', TEAMDRILLUI: 'team-drill-ui.js' };
+  const data = { TEAM: 'team.txt', META: 'meta-sets.txt', METAMD: 'meta-sets-md.txt', SPEEDXMD: 'speed-extra-md.txt', TEAMFACTS: 'team-facts.txt', ROSTERMD: 'roster-md.txt', ITEMSMD: 'items-md.txt' };
+  // same placeholders as build.mjs; code files are filled in turn (team-drill-ui.js holds TEAMFACTS)
+  const fill = (s) => s.replace(/\/\*([A-Z]+)\*\//g, (m, k) => k === 'METAMDOLD' ? JSON.stringify(['meta-sets-md-v1.txt', 'meta-sets-md-v2.txt', 'meta-sets-md-v3.txt'].map(read)) : data[k] ? JSON.stringify(read(data[k])) : k === 'WORKERSRC' ? '""' : sub[k] ? fill(read(sub[k])).replace(/^await prefsConnect\(\);$/m, '/* no artifact db in Node */') : m);
   return fill(classic) + '\n' + fill(mod) + `
 // ---- Node hook: libraries in, the same flow as loadLibs().then(...) without rendering ----
 C = __calc; Dex = __dex; GEN = C.Generations.get(9);
