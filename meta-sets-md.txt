@@ -312,3 +312,228 @@ Timid Nature
 - Earth Power
 - Flash Cannon
 - Overheat
+
+# JoeUX9, video "9 NEW BROKEN Cores" (9. dec 2026): setovi iz njegovih OTS pokepaste-ova, bez spreadova. Vidi docs/joeux9-cores-md.md.
+
+Glimmora Joe Dozo (Glimmora) @ Focus Sash
+Ability: Toxic Debris
+Modest Nature
+- Power Gem
+- Sludge Bomb
+- Mortal Spin
+- Spiky Shield
+
+Raichu-Mega-X Joe Dozo (Raichu-Mega-X) @ Raichunite X
+Ability: Lightning Rod
+Jolly Nature
+- Volt Tackle
+- Volt Switch
+- Feint
+- Fake Out
+
+Tatsugiri Joe Dozo (Tatsugiri) @ Choice Scarf
+Ability: Commander
+Timid Nature
+- Muddy Water
+- Draco Meteor
+- Icy Wind
+- Soak
+
+Gholdengo Joe Whims-Drago (Gholdengo) @ Choice Specs
+Ability: Good as Gold
+- Make It Rain
+- Shadow Ball
+- Power Gem
+- Trick
+
+Regieleki Joe Eleki-Froslass (Regieleki) @ Focus Sash
+Ability: Transistor
+Modest Nature
+- Electroweb
+- Thunderbolt
+- Volt Switch
+- Protect
+
+Froslass-Mega Joe Eleki-Froslass (Froslass-Mega) @ Froslassite
+Ability: Snow Warning
+Modest Nature
+- Blizzard
+- Shadow Ball
+- Aurora Veil
+- Protect
+
+Kingambit Joe Eleki-Froslass (Kingambit) @ Assault Vest
+Ability: Defiant
+Adamant Nature
+- Iron Head
+- Kowtow Cleave
+- Sucker Punch
+- Low Kick
+
+Salamence-Mega Joe Mence-Heatran (Salamence-Mega) @ Salamencite
+Ability: Aerilate
+Timid Nature
+- Hyper Voice
+- Draco Meteor
+- Tailwind
+- Protect
+
+Rillaboom Joe Mence-Heatran (Rillaboom) @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Grassy Glide
+- Wood Hammer
+- U-turn
+- Fake Out
+
+Heatran Joe Mence-Heatran (Heatran) @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Flash Cannon
+- Earth Power
+- Protect
+
+Floette-Mega Joe Sand (Floette-Mega) @ Floettite
+Ability: Fairy Aura
+Modest Nature
+- Moonblast
+- Dazzling Gleam
+- Calm Mind
+- Protect
+
+Tyranitar Joe Sand (Tyranitar) @ Assault Vest
+Ability: Sand Stream
+Adamant Nature
+- Rock Slide
+- Knock Off
+- Ice Punch
+- Low Kick
+
+Excadrill Joe Sand (Excadrill) @ Focus Sash
+Ability: Sand Rush
+Jolly Nature
+- Iron Head
+- High Horsepower
+- Rock Slide
+- Protect
+
+Sinistcha Joe Sand (Sinistcha) @ Colbur Berry
+Ability: Hospitality
+Bold Nature
+- Matcha Gotcha
+- Rage Powder
+- Trick Room
+- Protect
+
+Charizard-Mega-Y Joe Screens (Charizard-Mega-Y) @ Charizardite Y
+Ability: Drought
+Modest Nature
+- Heat Wave
+- Weather Ball
+- Scorching Sands
+- Protect
+
+Grimmsnarl Joe Screens (Grimmsnarl) @ Light Clay
+Ability: Prankster
+Careful Nature
+- Spirit Break
+- Parting Shot
+- Light Screen
+- Reflect
+
+Venusaur Joe Screens (Venusaur) @ Focus Sash
+Ability: Chlorophyll
+Timid Nature
+- Leaf Storm
+- Sludge Bomb
+- Sleep Powder
+- Protect
+
+Registeel Joe Screens (Registeel) @ Leftovers
+Ability: Clear Body
+Careful Nature
+- Iron Head
+- Iron Defense
+- Body Press
+- Protect
+
+Indeedee-F Joe Gardevoir-Terrakion (Indeedee-F) @ Rocky Helmet
+Ability: Psychic Surge
+Bold Nature
+- Psychic
+- Helping Hand
+- Follow Me
+- Trick Room
+
+Gardevoir-Mega Joe Gardevoir-Terrakion (Gardevoir-Mega) @ Gardevoirite
+Ability: Telepathy
+Modest Nature
+- Hyper Voice
+- Expanding Force
+- Trick Room
+- Protect
+
+Terrakion Joe Gardevoir-Terrakion (Terrakion) @ Life Orb
+Ability: Justified
+Jolly Nature
+- Rock Slide
+- Close Combat
+- Poison Jab
+- Protect
+
+Whimsicott Joe Gardevoir-Terrakion (Whimsicott) @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Beat Up
+- Tailwind
+- Protect
+
+Raichu-Mega-Y Joe Primarina-Raichu (Raichu-Mega-Y) @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Zap Cannon
+- Focus Blast
+- Fake Out
+- Protect
+
+Primarina Joe Primarina-Raichu (Primarina) @ Leftovers
+Ability: Torrent
+Modest Nature
+- Moonblast
+- Hyper Voice
+- Calm Mind
+- Protect
+
+Pelipper Joe Rain (Pelipper) @ Focus Sash
+Ability: Drizzle
+Modest Nature
+- Hurricane
+- Weather Ball
+- Tailwind
+- Protect
+
+Basculegion Joe Rain (Basculegion) @ Choice Band
+Ability: Swift Swim
+Jolly Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Flip Turn
+
+Archaludon Joe Rain (Archaludon) @ Assault Vest
+Ability: Stamina
+Modest Nature
+- Dragon Pulse
+- Flash Cannon
+- Electro Shot
+- Snarl
+
+Raichu-Mega-X Joe Rain (Raichu-Mega-X) @ Raichunite X
+Ability: Electric Surge
+Jolly Nature
+- Volt Tackle
+- Volt Switch
+- Feint
+- Fake Out

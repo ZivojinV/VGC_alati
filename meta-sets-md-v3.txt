@@ -1,0 +1,314 @@
+# Reg M-D meta setovi (po usage-u, najkorišćeniji prvi). Izvor: Pikalytics Reg M-D (Showdown ladder, 3. dec 2026) + top timovi prve nedelje (Limitless, 7. dec).
+# Item i moveovi: najčešći na Pikalytics-u; ability gde Pikalytics daje očigledno pogrešne podatke ("Trace"): uobičajen ability.
+# Spread (SP) nije javan: bez EVs reda app koristi turnirsku procenu spreada. Update kad izađu rezultati prvih turnira.
+
+Rillaboom LO (Rillaboom) @ Life Orb
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Grassy Glide
+- Wood Hammer
+- High Horsepower
+
+Rillaboom Helmet (Rillaboom) @ Rocky Helmet
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Grassy Glide
+- Wood Hammer
+- U-turn
+
+Sneasler WH (Sneasler) @ White Herb
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Fake Out
+- Dire Claw
+- Protect
+
+Sneasler Seed (Sneasler) @ Psychic Seed
+Ability: Unburden
+Jolly Nature
+- Close Combat
+- Fake Out
+- Dire Claw
+- Protect
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Tailwind
+- Encore
+- Protect
+
+Regidrago @ Life Orb
+Ability: Dragon's Maw
+Modest Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Heatran-Mega @ Heatranite
+Modest Nature
+- Heat Wave
+- Earth Power
+- Flash Cannon
+- Protect
+
+Heatran LO (Heatran) @ Life Orb
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Earth Power
+- Flash Cannon
+- Protect
+
+Gholdengo @ Life Orb
+Ability: Good as Gold
+Modest Nature
+- Make It Rain
+- Shadow Ball
+- Power Gem
+- Protect
+
+Basculegion LO (Basculegion) @ Life Orb
+Ability: Adaptability
+Jolly Nature
+- Last Respects
+- Wave Crash
+- Aqua Jet
+- Protect
+
+Basculegion Sash (Basculegion) @ Focus Sash
+Ability: Adaptability
+Jolly Nature
+- Last Respects
+- Wave Crash
+- Aqua Jet
+- Flip Turn
+
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Sassy Nature
+- Fake Out
+- Parting Shot
+- Flare Blitz
+- Darkest Lariat
+
+Charizard-Mega-Y @ Charizardite Y
+Modest Nature
+- Heat Wave
+- Weather Ball
+- Solar Beam
+- Protect
+
+Garchomp LO (Garchomp) @ Life Orb
+Ability: Rough Skin
+Jolly Nature
+- Dragon Claw
+- Earthquake
+- Rock Slide
+- Protect
+
+Garchomp-Mega-Z @ Garchompite Z
+Timid Nature
+- Draco Meteor
+- Earth Power
+- Power Gem
+- Protect
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Electroweb
+- Thunderbolt
+- Volt Switch
+- Protect
+
+Archaludon @ Leftovers
+Ability: Stamina
+Modest Nature
+- Electro Shot
+- Flash Cannon
+- Dragon Pulse
+- Protect
+
+Pelipper @ Sitrus Berry
+Ability: Drizzle
+Modest Nature
+- Hurricane
+- Weather Ball
+- Tailwind
+- Wide Guard
+
+Dondozo @ Leftovers
+Ability: Oblivious
+Impish Nature
+- Order Up
+- Earthquake
+- Wave Crash
+- Protect
+
+Tatsugiri-Mega @ Tatsugirinite
+Modest Nature
+- Draco Meteor
+- Muddy Water
+- Icy Wind
+- Protect
+
+Raichu-Mega-Y @ Raichunite Y
+Timid Nature
+- Fake Out
+- Zap Cannon
+- Focus Blast
+- Protect
+
+Raichu-Mega-X @ Raichunite X
+Jolly Nature
+- Fake Out
+- Volt Tackle
+- Volt Switch
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Protect
+
+Indeedee-F @ Rocky Helmet
+Ability: Psychic Surge
+Relaxed Nature
+- Follow Me
+- Helping Hand
+- Psychic
+- Trick Room
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+EVs: 17 HP / 19 Def / 10 SpA / 20 SpD
+Quiet Nature
+- Trick Room
+- Psychic
+- Helping Hand
+- Protect
+
+Froslass-Mega @ Froslassite
+Timid Nature
+- Blizzard
+- Shadow Ball
+- Aurora Veil
+- Protect
+
+Kingambit LO (Kingambit) @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Iron Head
+- Sucker Punch
+- Protect
+
+Terrakion @ Focus Sash
+Ability: Justified
+Jolly Nature
+- Close Combat
+- Rock Slide
+- Stone Edge
+- Protect
+
+Latios-Mega @ Latiosite
+Timid Nature
+- Draco Meteor
+- Luster Purge
+- Ice Beam
+- Protect
+
+Salamence-Mega @ Salamencite
+Modest Nature
+- Hyper Voice
+- Draco Meteor
+- Flamethrower
+- Protect
+
+# Dodato 7. dec (rezultati prve nedelje: Limitless top timovi, snapshot-2026-12-07)
+
+Regirock @ Grassy Seed
+Ability: Clear Body
+Impish Nature
+- Body Press
+- Iron Defense
+- Rock Slide
+- Protect
+
+Floette-Mega @ Floettite
+Modest Nature
+- Moonblast
+- Dazzling Gleam
+- Calm Mind
+- Protect
+
+Staraptor-Mega @ Staraptite
+Jolly Nature
+- Brave Bird
+- Close Combat
+- Tailwind
+- Protect
+
+Latias-Mega @ Latiasite
+Timid Nature
+- Draco Meteor
+- Mist Ball
+- Tailwind
+- Protect
+
+Sylveon @ Fairy Feather
+Ability: Pixilate
+Modest Nature
+- Hyper Voice
+- Quick Attack
+- Yawn
+- Protect
+
+Talonflame @ Sharp Beak
+Ability: Gale Wings
+Jolly Nature
+- Brave Bird
+- Flare Blitz
+- Tailwind
+- Protect
+
+Sableye @ Sitrus Berry
+Ability: Prankster
+Careful Nature
+- Fake Out
+- Foul Play
+- Will-O-Wisp
+- Encore
+
+Garchomp Scarf (Garchomp) @ Choice Scarf
+Ability: Rough Skin
+Jolly Nature
+- Earthquake
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+
+Basculegion Scarf (Basculegion) @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Flip Turn
+
+Heatran Scarf (Heatran) @ Choice Scarf
+Ability: Flash Fire
+Timid Nature
+- Heat Wave
+- Earth Power
+- Flash Cannon
+- Overheat

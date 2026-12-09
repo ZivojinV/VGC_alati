@@ -386,7 +386,8 @@ details>summary{cursor:pointer}details.panel>summary{list-style-position:outside
 <script type="module">
 const DEFAULT_TEAM = /*TEAM*/;
 const DEFAULT_META = /*META*/;
-const DEFAULT_META_MD_V1 = /*METAMDV1*/;
+// earlier M-D meta defaults: a saved list equal to one of them (never edited by hand) is upgraded to the current default
+const DEFAULT_META_MD_OLD = /*METAMDOLD*/;
 const DEFAULT_META_MD = /*METAMD*/;
 // Reg M-D: all legal Pokemon (default "Pokemoni u regulaciji") and legal items (roster-md.txt, items-md.txt; Showdown champions mod)
 const DEFAULT_CUSTOM_MD = /*ROSTERMD*/;
@@ -828,7 +829,7 @@ function regApplyInputs() {
   const mc = (k, d) => store.get(k + '@M-C', null) ?? store.get(k, d);
   // M-D: its own usage-based sets, also when the saved M-D list is only an unedited copy of M-C's
   const savedMeta = regGet('meta', null), mcMeta = mc('meta', DEFAULT_META);
-  $('x-input').value = REG.cur === 'M-D' ? (savedMeta == null || [mcMeta, DEFAULT_META_MD_V1].some((x) => savedMeta.trim() === String(x).trim()) ? DEFAULT_META_MD : savedMeta) : savedMeta ?? mcMeta;
+  $('x-input').value = REG.cur === 'M-D' ? (savedMeta == null || [mcMeta, ...DEFAULT_META_MD_OLD].some((x) => savedMeta.replace(/\r/g, '').trim() === String(x).replace(/\r/g, '').trim()) ? DEFAULT_META_MD : savedMeta) : savedMeta ?? mcMeta;
   // M-D: its own extra speed list, also when the saved one is only an unedited copy of M-C's (or the old one-Pokemon default)
   const savedSx = regGet('speed-extra', null), mcSx = mc('speed-extra', DEFAULT_SPEED_EXTRA);
   $('s-extra').value = REG.cur === 'M-D' ? (savedSx == null || [mcSx, DEFAULT_SPEED_EXTRA].some((x) => savedSx.trim() === String(x).trim()) ? DEFAULT_SPEED_EXTRA_MD : savedSx) : savedSx ?? mcSx;

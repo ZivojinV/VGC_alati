@@ -389,3 +389,7 @@ Jolly Nature
 ## Joeov zaključak
 
 Najkonzistentniji su mu: Regieleki + Froslass, Whimsicott + Regidrago, i Primarina + Raichu.
+
+## U aplikaciji
+
+Setovi su dodati u M-D meta setove (`meta-sets-md.txt`, nadimci "Joe <core>"), 28 komada. Preskočeni su duplikati: Sneasler (isti kao Sneasler WH), Life Orb Rillaboom (isti kao Rillaboom LO), drugi Heatran (isti u corovima 4 i 8), i Dondozo, Mega Charizard Y, Regidrago i Whimsicott iz cora 2, koji su isti kao postojeći setovi samo bez nature. Gholdengo (Specs) nema nature, pa se računa neutralno.

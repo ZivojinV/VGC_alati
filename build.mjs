@@ -2,7 +2,7 @@ import fs from 'fs';
 const team = fs.readFileSync('team.txt','utf8');
 const meta = fs.readFileSync('meta-sets.txt','utf8');
 const metaMD = fs.readFileSync('meta-sets-md.txt','utf8');
-const metaMDv1 = fs.readFileSync('meta-sets-md-v1.txt','utf8');
+const metaMDold = ['meta-sets-md-v1.txt','meta-sets-md-v2.txt','meta-sets-md-v3.txt'].map((f) => fs.readFileSync(f,'utf8'));
 const speedXMD = fs.readFileSync('speed-extra-md.txt','utf8');
 const teamFacts = fs.readFileSync('team-facts.txt','utf8');
 const rosterMD = fs.readFileSync('roster-md.txt','utf8');
@@ -30,7 +30,7 @@ html = html.replace('/*PREFS*/', () => fs.readFileSync('prefs.js','utf8'))
   .replace('/*TEAMDRILLUI*/', () => fs.readFileSync('team-drill-ui.js','utf8'))
   .replace('/*SHEETUI*/', () => fs.readFileSync('sheet-ui.js','utf8'))
   .replace('/*TEAM*/', () => JSON.stringify(team))
-  .replace('/*METAMDV1*/', () => JSON.stringify(metaMDv1))
+  .replace('/*METAMDOLD*/', () => JSON.stringify(metaMDold))
   .replace('/*METAMD*/', () => JSON.stringify(metaMD))
   .replace('/*SPEEDXMD*/', () => JSON.stringify(speedXMD))
   .replace('/*TEAMFACTS*/', () => JSON.stringify(teamFacts))
