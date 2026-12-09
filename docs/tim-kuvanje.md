@@ -174,3 +174,16 @@ Njihov OTS: Dragapult (Life Orb, Modest; Draco Meteor, Shadow Ball, Will-O-Wisp,
 - +1 Flamigo Close Combat → Mega Glimmora 89% (G2); +1 Close Combat → Heatran 79% posle Brave Birda od 34% (G1).
 - +1 Mega Salamence Double-Edge ubio Primarinu sa punog HP-a (G2 T6).
 - Primarina Haze briše Coil i Dragon Dance boostove (G1 T7).
+
+### Perish trap (Mega Gengar i slično) (beleška 9. dec 2026)
+
+**Bring 4:**
+- **Rillaboom: obavezno.**
+- **Mega Salamence verovatno, a ne Charizard.** Zavisi od vrste perish trapa.
+- **Flamigo verovatno, Kingambit verovatno.**
+- **Milotic je upitan.**
+
+Iz analize Francy2007k G2 T6 (neslaganje, 9. dec):
+- **Mega Gengar je brži od celog tima** (182 Spe; Flamigo 156). Flamigov Sash pokriva samo jedan udarac.
+- **1v1 Gengar protiv AV Rillabooma:** Gengar pobeđuje jer udara prvi. Sludge Bomb radi 76–91%, Wood Hammer 53–64%.
+- **Throat Chop blokira Perish Song** na 2 turna (zvučni potez) i radi Mega Gengaru 64–75%.
