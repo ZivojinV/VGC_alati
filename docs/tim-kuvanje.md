@@ -187,4 +187,4 @@ Iz analize Francy2007k G2 T6 (neslaganje, 9. dec):
 - **Mega Gengar je brži od celog tima** (182 Spe; Flamigo 156). Flamigov Sash pokriva samo jedan udarac.
 - **1v1 Gengar protiv AV Rillabooma:** Gengar pobeđuje jer udara prvi. Sludge Bomb radi 76–91%, Wood Hammer 53–64%.
 - **Throat Chop blokira Perish Song** na 2 turna (zvučni potez) i radi Mega Gengaru 64–75%.
-- **Pazi na ritam njegovog Gengara:** ako je Gengar malopre iskoristio Protect, a partner nema U-turn ili Parting Shot, ne može da izbaci Gengara i odmah ga vrati. Tada nema reseta Perish brojača ni bezbednog turna, pa je to trenutak da se pritisne Gengar.
+- **Pazi na ritam njegovog Gengara:** ako je Gengar malopre iskoristio Protect, a partner nema U-turn ili Parting Shot, ne može da izbaci Gengara i odmah ga vrati. Tada verovatno hard-switchuje Gengara. **Igraj defanzivno** (npr. dupli Protect): kad Gengar izađe, više nisi pod Shadow Tagom i možeš da menjaš svoje pokemone (reset Perish brojača). Ne juriš Gengara.
