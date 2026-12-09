@@ -26,7 +26,7 @@ Sada je samo 32 HP / 32 Atk / 2 SpD, bez posebnog razloga. Ideja za kasnije: ulo
 - Treba proveriti koliko Speed-a nose drugi Rillaboomi u meti i šta bi se izgubilo od HP/Atk.
 - Iskustvo (8. dec): Fake Out bitke protiv drugih Rillabooma uglavnom dobijam, ali sam igrao mnogo protiv Sassy Rillabooma u Trick Room timovima, pa to ne znači mnogo. I dalje mi je bitno da budem brži od protivničkog Rillabooma.
 
-## Kingambit (Life Orb, Brave, 16 HP / 26 Atk / 24 SpD; Kowtow Cleave, Sucker Punch, Swords Dance, Protect) — još nije čvrst
+## Kingambit (Life Orb, Brave, 18 HP / 24 Atk / 24 SpD; Kowtow Cleave, Sucker Punch, Swords Dance, Protect) — još nije čvrst
 
 Sigurniji sam u spread Charizarda X nego u ovaj.
 
@@ -81,7 +81,7 @@ Sve ostalo (npr. Kowtow +2 na Sylveon 0 → 6%) se praktično ne menja. Ništa o
 
 **Odluka (8. dec 2026): Black Glasses za sada, ali Life Orb je verovatno konačni item.** Prvo još malo testiram Black Glasses, pa javljam utiske. (9. dec: sve smo bliže Life Orbu.)
 
-**Promenjeno (9. dec 2026): Kingambit sada nosi Life Orb.** Razlog iz igre: treći ili više put da Kingambit promaši KO samo zato što nema Life Orb. Cena (recoil i Heat Wave posle prvog napada, gore) je prihvaćena.
+**Promenjeno (9. dec 2026): Kingambit sada nosi Life Orb, a spread je 18 HP / 24 Atk / 24 SpD (2 Atk prebačeno u HP; izmena u aplikaciji).** Razlog iz igre: treći ili više put da Kingambit promaši KO samo zato što nema Life Orb. Cena (recoil i Heat Wave posle prvog napada, gore) je prihvaćena.
 
 Moji razlozi za Life Orb (posle računa):
 - Recoil dolazi tek posle napada. Na turnu Swords Dance-a Kingambit je pun, pa Heat Wave (bez Specs-a i Sunca) i dalje preživljava, a posle toga ima Sucker Punch spreman. Bulk ostaje isti.
@@ -129,13 +129,13 @@ Proveren račun (Lv50, Doubles):
 
 Znači **3 HP je minimum**; sa 2 HP pada na najveći roll.
 
-## Flamigo (Focus Sash, Jolly, 2 HP / 32 Atk / 32 Spe; Close Combat, Throat Chop, Brave Bird, Protect)
+## Flamigo (Focus Sash, Adamant, 2 HP / 32 Atk / 32 Spe; Close Combat, Throat Chop, Brave Bird, Protect)
 
 **Uloga:** Costar kopira boostove partnera (Dragon Dance, Coil, Swords Dance) i onda udara što jače može. Zato max Atk i max Speed (Speed 156: base 90, Jolly, 32 SP).
 
 **Zašto Sash, a ne bulk:** Flamigo je jako krhak, posebno na SpD strani. Ulaganje u bulk ništa ne menja: čak i kad kopira Coil (+1 Def) pada od dva fizička udarca, a od jednog super effective specijalnog napada uvek. Sash mu garantuje da preživi bar jedan udarac.
 
-**Debata: Adamant ili Jolly (9. dec 2026), za sada samo zapisano, set ostaje Jolly.** Naginjem ka Adamantu.
+**Debata: Adamant ili Jolly (9. dec 2026). Odluka istog dana: Adamant** (Atk 183, Spe 142).
 
 | Flamigo, 32 Atk / 32 Spe | Atk | Spe |
 |---|---|---|
