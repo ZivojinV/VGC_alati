@@ -98,3 +98,11 @@ Potez: +2 Atk
 - Black Glasses, Sucker Punch: 94.3-111.2
 - Life Orb, Sucker Punch: 103.1-121.8
 Beleška: Calc (Mega Glimmora Modest, 2 HP / 0 Def). Kowtow Cleave ubija sa oba itema. Sucker Punch: Black Glasses ~69%, Life Orb uvek. Protiv Mega Glimmore sa 32 HP: Kowtow BG 96.3–113.6% (75%), LO 104.7–123.6% (uvek); Sucker BG 79.4–93.6% (ne), LO 86.8–102.6% (~19%). Obična Glimmora pada lako, ali verovatno nosi Focus Sash. Još jedan argument za Life Orb. Upisano 9. dec 2026.
+
+## Mega Salamence Dragon Claw na Vivillona (bez boosta)
+Strana: ja napadam
+Napada: Mega Salamence
+Brani: Vivillon (Vivillon)
+Potez: Dragon Claw
+- bez boosta: 80.8-95.5
+Beleška: Moj calc: Mence bez boosta Dragon Clawom ne ubija Vivillona sa punog HP-a (80.8–95.5%). Vivillon ionako uglavnom nosi Focus Sash, ali dobro je znati. Upisano 9. dec 2026.
