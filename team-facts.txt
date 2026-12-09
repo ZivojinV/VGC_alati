@@ -36,6 +36,17 @@ Potez: Close Combat
 - +1 Atk, burn: 65.6-77
 Beleška: Burnovan Flamigo na +1 ne ubija Heatrana: 65.6–77%, i to protiv Heatrana bez ulaganja u HP i Def. Napad: Close Combat (upisano 8. dec 2026).
 
+## Flamigo +2 Throat Chop na Vivillona
+Strana: ja napadam
+Napada: Flamigo
+Brani: Vivillon (Vivillon)
+Potez: Throat Chop, +2 Atk
+- Vivillon bez HP/Def SP: 92.3-109
+- Vivillon 32 HP / 0 Def: 76.5-90.4
+- Vivillon 32 HP / 17 Def: 62-73.3
+- Vivillon Bold 32 HP / 32 Def: 48.1-56.7
+Beleška: Moje pravilo: +2 Throat Chop ubija Vivillona koji je na 75% HP-a. Calc: tačno za Vivillona sa 32 HP bez Def (76.5–90.4%, uvek ubija sa 75%) i za neinvestiranog. Protiv 32 HP / 17 Def (62–73.3%) sa 75% nikad ne ubija, a sa ~62% ili manje uvek. Sa punog HP-a ga ne ubija ni neinvestiranog zbog Focus Sasha. Upisano 9. dec 2026.
+
 ## Flamigo +2 Close Combat na Whimsicotta
 Strana: ja napadam
 Napada: Flamigo
