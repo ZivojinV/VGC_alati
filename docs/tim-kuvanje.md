@@ -156,6 +156,8 @@ Moji razlozi za Adamant:
   - Protiv Charizarda Y Close Combat nije super effective. Garchompa prestižeš, ali ne udaraš super effective i ne pretiš OHKO-om.
 - Plan je svakako da Flamigo pokupi Speed boost (Costar na Dragon Dance) ili da Milotic baci Icy Wind; tada je brži i sa Adamantom.
 
+- +1 Flamigo na Basculegiona (9. dec): Jolly Brave Bird ubija samo Basculegiona bez HP-a; sa 32 HP Jolly 25%, Adamant 75% (87.7–103.5% prema 96.5–113.7%). Throat Chop je slabiji od Brave Birda.
+
 Šta Adamant košta: ti Pokemoni sa Speedom 143–155 prestižu Flamiga bez boosta. Speed tie sa base 90 (npr. drugi Flamigo sa neutralnom naturom).
 
 ## Najteži matchupovi (moja procena, 8. dec)

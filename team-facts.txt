@@ -36,6 +36,20 @@ Potez: Close Combat
 - +1 Atk, burn: 65.6-77
 Beleška: Burnovan Flamigo na +1 ne ubija Heatrana: 65.6–77%, i to protiv Heatrana bez ulaganja u HP i Def. Napad: Close Combat (upisano 8. dec 2026).
 
+## Flamigo +1 na Basculegiona (Jolly i Adamant)
+Strana: ja napadam
+Napada: Flamigo
+Brani: Basculegion (Basculegion)
+Potez: Brave Bird / Throat Chop, +1 Atk
+- Jolly, Brave Bird, Basculegion bez HP/Def: 102.1-120.5
+- Jolly, Brave Bird, Basculegion 32 HP: 87.7-103.5
+- Jolly, Throat Chop, Basculegion bez HP/Def: 91.3-107.7
+- Adamant, Brave Bird, Basculegion bez HP/Def: 112.3-132.3
+- Adamant, Brave Bird, Basculegion 32 HP: 96.5-113.7
+- Adamant, Throat Chop, Basculegion bez HP/Def: 99.5-117.9
+- Brave Bird, Basculegion 32 HP / 17 Def: Jolly 73.1-86.3, Adamant 79.7-94.3
+Beleška: Moje iskustvo: +1 Flamigo (Jolly) ne ubija Basculegiona. Calc: Brave Bird je jači od Throat Chopa (120 STAB prema 80 super effective). Jolly Brave Bird ubija samo Basculegiona bez HP-a. Sa 32 HP ubija 25% (Adamant 75%), bulky (32 HP / 17 Def) ne ubija nijedan. Close Combat ga ne dodiruje (Ghost). Još jedan argument za Adamant. Upisano 9. dec 2026.
+
 ## Flamigo +2 Throat Chop na Vivillona
 Strana: ja napadam
 Napada: Flamigo
