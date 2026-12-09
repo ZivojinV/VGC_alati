@@ -106,3 +106,14 @@ Brani: Vivillon (Vivillon)
 Potez: Dragon Claw
 - bez boosta: 80.8-95.5
 Beleška: Moj calc: Mence bez boosta Dragon Clawom ne ubija Vivillona sa punog HP-a (80.8–95.5%). Vivillon ionako uglavnom nosi Focus Sash, ali dobro je znati. Upisano 9. dec 2026.
+
+## Mega Salamence Double-Edge na Mega Gengara (bez boosta)
+Strana: ja napadam
+Napada: Mega Salamence
+Brani: Mega Gengar (Mega Gengar)
+Potez: Double-Edge
+- Gengar 32 HP / 32 Def (Bold): 65.2-77.8
+- Gengar 32 HP / 17 Def: 81.4-97
+- Gengar 16 HP / 16 Def: 91.3-107.9
+- Gengar bez HP/Def: 116.7-137.9
+Beleška: Moj calc: bez boosta Double-Edge nije siguran KO na Mega Gengara, gotovo sigurno nije KO. Calc (Aerilate čini Double-Edge Flying, pa pogađa Ghosta): zavisi od Gengarovog bulka. Protiv Gengara sa ulaganjem u HP i Def ne ubija; protiv Gengara bez HP/Def ubija uvek. Na +1 ubija i Gengara sa 32 HP (142.5–168.8%). Upisano 9. dec 2026.
