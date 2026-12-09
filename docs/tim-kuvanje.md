@@ -219,4 +219,5 @@ Iz analize Francy2007k G2 T6 (neslaganje, 9. dec):
 ### Mega Raichu Y (beleška 9. dec 2026)
 
 - **Lead: Rillaboom + Charizard** (ili Mega Salamence). Milotica ne leadujem protiv Raichua.
-- **Plan:** Rillaboom baca **Wood Hammer u Raichua**, a **Charizard ili Mega Salamence baca Dragon Dance**.
+- **Plan:** Rillaboom baca **Wood Hammer u Raichua**, a **Charizard ili Mega Salamence baca Dragon Dance**. Detalji za Charizarda su gore, kod Mega Charizarda X (Speed 134 → 201 posle DD-a, brži od max speed Raichua, 200).
+- Mega Salamence: 189 Speed bez boosta je sporiji od max speed Raichua (200), a posle Dragon Dance-a je 283, znači brži.
