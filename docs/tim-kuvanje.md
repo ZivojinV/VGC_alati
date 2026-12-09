@@ -86,6 +86,8 @@ Moji razlozi za Life Orb (posle računa):
 - U Grassy Terrainu se leči 1/16 po turnu (11 HP), što vraća deo recoila (19 HP).
 - Ako padne ispod 10%, ostaje mu još samo jedan napad. To je cena, ali "najbolja odbrana je dobar napad": ako čisti Pokemone, vredi.
 - Bez boosta Life Orb već donosi skoro siguran Sucker Punch KO na Mega Raichu Y (94%) i Mega Latias 13% → 56%. Dark tip koji ne ubija Mega Latias nema smisla.
+- +2 Sucker Punch na Regidraga: Life Orb skoro uvek ubija, Black Glasses protiv bulky Regidraga ne (32 HP: 69% prema 25%).
+- +2 na Mega Glimmoru: Life Orb Sucker Punch uvek ubija (bez HP-a), Black Glasses ~69%. Kowtow Cleave protiv Mega Glimmore sa 32 HP: Life Orb uvek, Black Glasses 75%. (9. dec 2026)
 
 Pretpostavke računa: protivnici su imali "popularni" spread (napadači 32 u napadni stat + 32 Spe, bez HP-a; support 32 HP / 17 Def / 17 SpD). To nije najgori slučaj: protivnik sa više HP-a/Def-a prima manje.
 
@@ -148,3 +150,7 @@ Matchup je povoljan, ali ga često gubim jer **premalo razmišljam** (underthink
 - **Igraj agresivno ("go crazy").**
 
 Otvoreno: tačan lead i pozadina, i ostali Pokemoni protivničkog tima.
+
+### Mega Glimmora (beleška 9. dec 2026)
+
+Mega Salamence je ne ubija ni posle dva Dragon Dance-a (sa punog HP-a). Ako mislim da protivnik ide na Mega Glimmoru: **čuvaj Milotica ili Kingambita za nju**. Kingambit na +2 je sređuje (Kowtow Cleave sa oba itema protiv neinvestirane, Sucker Punch sigurno samo sa Life Orbom). Obična Glimmora pada lako, ali verovatno nosi Focus Sash.
