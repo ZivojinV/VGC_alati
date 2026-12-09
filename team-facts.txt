@@ -118,6 +118,17 @@ Potez: Dragon Claw
 - bez boosta: 80.8-95.5
 Beleška: Moj calc: Mence bez boosta Dragon Clawom ne ubija Vivillona sa punog HP-a (80.8–95.5%). Vivillon ionako uglavnom nosi Focus Sash, ali dobro je znati. Upisano 9. dec 2026.
 
+## Mega Salamence +2 Dragon Claw na Sneaslera (+1 Def, Grassy Seed)
+Strana: ja napadam
+Napada: Mega Salamence
+Brani: Sneasler (Sneasler)
+Potez: Dragon Claw, +2 Atk, Sneasler +1 Def
+- Sneasler bez HP/Def SP: 71.6-85.2
+- Sneasler 32 HP: 59.4-70.6
+- Sneasler 32 HP / 17 Def: 49.7-58.3
+- Sneasler 32 HP / 32 Def: 42.2-50.3
+Beleška: Moje pravilo: +2 Mence Dragon Claw ne OHKO-uje Sneaslera posle Grassy Seeda (+1 Def). Calc: ne ubija ga ni bez investicije, a turnirski spread (HP/Def) prima samo ~50–70%. Double-Edge (Aerilate, Flying, super effective) ga uvek OHKO-uje, i sa 32 HP / 32 Def (152–180%). Upisano 9. dec 2026.
+
 ## Mega Salamence Double-Edge na Mega Gengara (bez boosta)
 Strana: ja napadam
 Napada: Mega Salamence
