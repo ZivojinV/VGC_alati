@@ -79,7 +79,7 @@ Sve ostalo (npr. Kowtow +2 na Sylveon 0 → 6%) se praktično ne menja. Ništa o
 
 **Zaključak:** razlika je stvarna: Life Orb daje bitne KO-ove (Heatran, Rillaboom, Regidrago, Garchomp, Mega Salamence, Archaludon na +1/+2; Mega Raichu Y Sucker bez boosta). Ali spread je pravljen za bulky Kingambita koji ostaje na terenu, a recoil to kvari već od prvog napada. **Za ovaj spread ostaje Black Glasses.** Life Orb ima smisla samo ako se Kingambit igra kao cleaner sa više Atk-a, a ne kao bulky.
 
-**Odluka (8. dec 2026): Black Glasses za sada, ali Life Orb je verovatno konačni item.** Prvo još malo testiram Black Glasses, pa javljam utiske.
+**Odluka (8. dec 2026): Black Glasses za sada, ali Life Orb je verovatno konačni item.** Prvo još malo testiram Black Glasses, pa javljam utiske. (9. dec: sve smo bliže Life Orbu.)
 
 Moji razlozi za Life Orb (posle računa):
 - Recoil dolazi tek posle napada. Na turnu Swords Dance-a Kingambit je pun, pa Heat Wave (bez Specs-a i Sunca) i dalje preživljava, a posle toga ima Sucker Punch spreman. Bulk ostaje isti.
@@ -132,6 +132,29 @@ Znači **3 HP je minimum**; sa 2 HP pada na najveći roll.
 **Uloga:** Costar kopira boostove partnera (Dragon Dance, Coil, Swords Dance) i onda udara što jače može. Zato max Atk i max Speed (Speed 156: base 90, Jolly, 32 SP).
 
 **Zašto Sash, a ne bulk:** Flamigo je jako krhak, posebno na SpD strani. Ulaganje u bulk ništa ne menja: čak i kad kopira Coil (+1 Def) pada od dva fizička udarca, a od jednog super effective specijalnog napada uvek. Sash mu garantuje da preživi bar jedan udarac.
+
+**Debata: Adamant ili Jolly (9. dec 2026), za sada samo zapisano, set ostaje Jolly.** Naginjem ka Adamantu.
+
+| Flamigo, 32 Atk / 32 Spe | Atk | Spe |
+|---|---|---|
+| Jolly | 167 | 156 |
+| Adamant | 183 | 142 |
+
+Close Combat bez boosta na Heatrana (proveren račun, Lv50, Doubles):
+| Heatran | Jolly | Adamant |
+|---|---|---|
+| bez HP-a | 108.4–127.7%, uvek KO | 119.3–141%, uvek KO |
+| 32 HP (bez Def) | 90.9–107.1%, KO 50% | 100–118.2%, **uvek KO** |
+| bulky, 32 HP / 17 Def | 79.8–94.9%, nikad | 87.9–104%, KO 31% |
+
+Moji razlozi za Adamant:
+- Adamant Close Combat ubija Heatrana skoro sigurno i kad je malo bulky; Jolly skoro sigurno ne.
+- Nisam siguran da 156 Speed mnogo vredi:
+  - Prestiže Pokemone sa Speedom 143–155 iz meta setova: Modest Mega Charizard Y sa max Speedom (152), Mega Floette (154), Jolly Excadrill (154; u Sandu ga ionako ne prestiže), Timid Venusaur (145), Jolly Basculegion (143) i Adamant Garchomp sa max Speedom (154).
+  - Protiv Charizarda Y Close Combat nije super effective. Garchompa prestižeš, ali ne udaraš super effective i ne pretiš OHKO-om.
+- Plan je svakako da Flamigo pokupi Speed boost (Costar na Dragon Dance) ili da Milotic baci Icy Wind; tada je brži i sa Adamantom.
+
+Šta Adamant košta: ti Pokemoni sa Speedom 143–155 prestižu Flamiga bez boosta. Speed tie sa base 90 (npr. drugi Flamigo sa neutralnom naturom).
 
 ## Najteži matchupovi (moja procena, 8. dec)
 
