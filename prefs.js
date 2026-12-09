@@ -129,7 +129,9 @@ function prefsMerge(docs) {
   for (const d of docs) if (d && typeof d.k === 'string' && typeof d.v === 'string' && prefSynced(d.k)) remote.set(d.k, d);
   for (const [k, d] of remote) {
     const lv = lsGet(k);
-    if (k === 'teams' && lv != null && lv !== d.v) {
+    // teams: a union (nothing lost) only when this browser changed them after the db's last write;
+    // otherwise the db already has everything this browser had, so its version simply wins (no "(iz drugog browsera)" copies)
+    if (k === 'teams' && lv != null && lv !== d.v && (PREFS.mt[k] || 0) > (d.t || 0)) {
       const merged = teamsMerge(d.v, lv);
       if (merged !== lv) { lsSet(k, merged); changed = true; }
       if (merged !== d.v) { PREFS.mt[k] = Date.now(); prefQueue(k, merged); }

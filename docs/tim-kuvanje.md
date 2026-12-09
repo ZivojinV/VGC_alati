@@ -26,7 +26,7 @@ Sada je samo 32 HP / 32 Atk / 2 SpD, bez posebnog razloga. Ideja za kasnije: ulo
 - Treba proveriti koliko Speed-a nose drugi Rillaboomi u meti i šta bi se izgubilo od HP/Atk.
 - Iskustvo (8. dec): Fake Out bitke protiv drugih Rillabooma uglavnom dobijam, ali sam igrao mnogo protiv Sassy Rillabooma u Trick Room timovima, pa to ne znači mnogo. I dalje mi je bitno da budem brži od protivničkog Rillabooma.
 
-## Kingambit (Black Glasses, Brave, 16 HP / 26 Atk / 24 SpD; Kowtow Cleave, Sucker Punch, Swords Dance, Protect) — još nije čvrst
+## Kingambit (Life Orb, Brave, 16 HP / 26 Atk / 24 SpD; Kowtow Cleave, Sucker Punch, Swords Dance, Protect) — još nije čvrst
 
 Sigurniji sam u spread Charizarda X nego u ovaj.
 
@@ -80,6 +80,8 @@ Sve ostalo (npr. Kowtow +2 na Sylveon 0 → 6%) se praktično ne menja. Ništa o
 **Zaključak:** razlika je stvarna: Life Orb daje bitne KO-ove (Heatran, Rillaboom, Regidrago, Garchomp, Mega Salamence, Archaludon na +1/+2; Mega Raichu Y Sucker bez boosta). Ali spread je pravljen za bulky Kingambita koji ostaje na terenu, a recoil to kvari već od prvog napada. **Za ovaj spread ostaje Black Glasses.** Life Orb ima smisla samo ako se Kingambit igra kao cleaner sa više Atk-a, a ne kao bulky.
 
 **Odluka (8. dec 2026): Black Glasses za sada, ali Life Orb je verovatno konačni item.** Prvo još malo testiram Black Glasses, pa javljam utiske. (9. dec: sve smo bliže Life Orbu.)
+
+**Promenjeno (9. dec 2026): Kingambit sada nosi Life Orb.** Razlog iz igre: treći ili više put da Kingambit promaši KO samo zato što nema Life Orb. Cena (recoil i Heat Wave posle prvog napada, gore) je prihvaćena.
 
 Moji razlozi za Life Orb (posle računa):
 - Recoil dolazi tek posle napada. Na turnu Swords Dance-a Kingambit je pun, pa Heat Wave (bez Specs-a i Sunca) i dalje preživljava, a posle toga ima Sucker Punch spreman. Bulk ostaje isti.
